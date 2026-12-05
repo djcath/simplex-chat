@@ -30,6 +30,7 @@ import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.ChatView
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.database.DatabaseErrorView
+import chat.simplex.common.views.chat.lockDuressChatsOnLeave
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.helpers.ModalManager.Companion.fromEndToStartTransition
 import chat.simplex.common.views.helpers.ModalManager.Companion.fromStartToEndTransition
@@ -261,6 +262,7 @@ fun MainScreen() {
         showInitializationView = true
       }
     }
+    LaunchedEffect(Unit) { lockDuressChatsOnLeave() }
   }
 
   DisposableEffectOnRotate {

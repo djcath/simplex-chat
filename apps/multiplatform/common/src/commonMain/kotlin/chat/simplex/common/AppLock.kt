@@ -287,5 +287,7 @@ object AppLock {
   }
   fun appWasHidden() {
     enteredBackground.value = elapsedRealtime()
+    // a duress session ends when the app is hidden: Android pause and stop, desktop window focus loss
+    if (ChatModel.chatRunning.value == true) withBGApi { ChatModel.controller.apiLockAllDuressChats(ChatModel.remoteHostId()) }
   }
 }
