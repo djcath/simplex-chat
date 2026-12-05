@@ -14,6 +14,7 @@ chatDuressTests = do
   it "contact can force a relock" testDuressRequestCheck
   it "phrases need a verified contact" testDuressNeedsVerification
   it "changed phrases apply only after the contact accepts them" testDuressChangedPhrases
+  it "history leaves the database on lock and only the clear phrase brings it back" testDuressHistory
 
 testDuressUnlock :: HasCallStack => TestParams -> IO ()
 testDuressUnlock =
@@ -88,6 +89,44 @@ testDuressChangedPhrases =
     alice <## "bob: chat unlocked"
     bob ##> "/_duress accept @2"
     bob <## "bad chat command: no new duress phrases to accept"
+
+testDuressHistory :: HasCallStack => TestParams -> IO ()
+testDuressHistory =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    alice #> "@bob the real plan"
+    bob <# "alice> the real plan"
+    bob #> "@alice noted"
+    alice <# "bob> noted"
+    realHistory <- getChat alice
+    lockChat alice
+    getChat alice `shouldReturn` [(1, "chat banner")]
+    -- duress: the decoy vault opens, which holds nothing yet
+    alice #> "@bob blue whale bay"
+    bob <## "alice: duress"
+    bob <# "alice> blue whale bay"
+    alice <## "bob: chat unlocked"
+    getChat alice `shouldReturn` [(1, "chat banner"), (1, "blue whale bay")]
+    alice #> "@bob just small talk"
+    bob <# "alice> just small talk"
+    lockChat alice
+    getChat alice `shouldReturn` [(1, "chat banner")]
+    -- clear: the real vault opens; the duress session stays in the decoy vault
+    alice #> "@bob silver canoe"
+    bob <# "alice> silver canoe"
+    alice <## "bob: chat unlocked"
+    getChat alice `shouldReturn` (realHistory <> [(1, "silver canoe")])
+    lockChat alice
+    alice #> "@bob red herring"
+    bob <## "alice: duress"
+    bob <# "alice> red herring"
+    alice <## "bob: chat unlocked"
+    getChat alice `shouldReturn` [(1, "chat banner"), (1, "blue whale bay"), (1, "just small talk"), (1, "red herring")]
+  where
+    getChat :: HasCallStack => TestCC -> IO [(Int, String)]
+    getChat cc = do
+      cc ##> "/_get chat @2 count=100"
+      chat <$> getTermLine cc
 
 setupDuress :: HasCallStack => TestCC -> TestCC -> IO ()
 setupDuress alice bob = do

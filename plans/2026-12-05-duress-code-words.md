@@ -56,20 +56,25 @@ shows the contact a private alert cue.
 | `/_duress burn @<contactId>` | deletes this user's duress key: the contact's vaults can never open again |
 | `/_duress clear @<contactId>` | clears the duress alert for a contact |
 
+- History storage: on lock, in one transaction, the contact's chat items (all but
+  the chat banner) are written to the vault the session opened, as their stored
+  columns with any file record, and deleted with their message records and
+  reactions. On unlock, the opened vault's items are inserted again with their
+  original times, so they sort before items received while the chat was locked.
+  Edit history is not kept. A file's crypto key travels with its record, so a
+  locally encrypted file is readable only while its vault is open; files saved
+  without local encryption stay readable on disk.
 - Events: `contactDuressSetup`, `contactDuressAlert` (contact's device only),
   `duressChatUnlocked` and `duressChatLocked` (owner's device, the same for every
   outcome). Chat scenario tests: `/SimpleX chat client/duress tests/`.
 
 ## Remaining work
 
-1. History storage: on lock, the contact's chat items move into the open vault
-   (serialized, compressed) and are deleted; on unlock, the opened vault's items
-   are restored. Today the vaults hold empty history.
-2. Decoy generator: on-device small-talk model, seeded per chat, no shared
+1. Decoy generator: on-device small-talk model, seeded per chat, no shared
    phrase lists, lines checked against earlier lines of that chat; it fills the
-   decoy vault, and messages of a duress session go to the decoy vault only.
-3. Contact's side in pretend mode: on an alert, the contact's app shows its own
+   decoy vault before its first use.
+2. Contact's side in pretend mode: on an alert, the contact's app shows its own
    decoy history of that chat, so both sides refer to the same past.
-4. Apps: setup screen (in person, after verification), session lock on
+3. Apps: setup screen (local file encryption required), (in person, after verification), session lock on
    background, screen off, idle timeout and panic gesture, covert mode, alert cue.
-5. Tamarin model of setup, lock and unlock; external audit before release.
+4. Tamarin model of setup, lock and unlock; external audit before release.

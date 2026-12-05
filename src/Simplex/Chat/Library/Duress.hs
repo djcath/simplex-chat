@@ -21,7 +21,7 @@ module Simplex.Chat.Library.Duress
 where
 
 import Control.Logger.Simple (logError)
-import Control.Monad (forM_, unless, void, when)
+import Control.Monad (unless, void, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
@@ -122,21 +122,19 @@ receiveDuressKey user ct (B64UrlByteString k) =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Nothing, unlockSent = True} ->
       case D.vaultKeyFromBytes k of
-        Just vKey | isJust (D.openVault vKey sealedVaults) -> do
-          withStore' $ \db -> setOwnSession db user ct sealedVaults (Just vKey)
+        Just vKey | Just history <- D.openVault vKey sealedVaults -> do
+          withStore' $ \db -> unlockOwnHistory db user ct vKey sealedVaults history
           toView $ CEvtDuressChatUnlocked user ct
         _ -> logError "x.duress.key opens no vault"
     _ -> logError "x.duress.key without a pending unlock"
 
--- | Re-seals the vault this session opened and drops the session key.
+-- | Moves the chat's items into the vault this session opened and drops the session key.
 lockDuressChat :: User -> Contact -> CM ()
 lockDuressChat user ct =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Just vKey} -> do
-      forM_ (D.openVault vKey sealedVaults) $ \history -> do
-        sealedVaults' <- liftIO (D.resealVault vKey history sealedVaults) >>= duressE
-        withStore' $ \db -> setOwnSession db user ct sealedVaults' Nothing
-        toView $ CEvtDuressChatLocked user ct
+      withStore' (\db -> lockOwnHistory db user ct vKey sealedVaults) >>= duressE
+      toView $ CEvtDuressChatLocked user ct
     _ -> pure ()
 
 duressE :: Either D.DuressError a -> CM a
