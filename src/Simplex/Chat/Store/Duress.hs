@@ -27,6 +27,8 @@ module Simplex.Chat.Store.Duress
     unlockOwnHistory,
     getMsgItemTimes,
     decoyHistory,
+    getDuressAlertContactIds,
+    getUnlockedDuressContactIds,
   )
 where
 
@@ -345,3 +347,11 @@ decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
           }
     stored :: MsgDirectionI d => CIContent d -> CIStatus d -> (Text, Text, Text)
     stored c st = (encodeJSON $ dbJsonCIContent c, toCIContentTag c, safeDecodeUtf8 $ strEncode st)
+
+getDuressAlertContactIds :: DB.Connection -> User -> IO [Int64]
+getDuressAlertContactIds db User {userId} =
+  map fromOnly <$> DB.query db "SELECT contact_id FROM contact_duress WHERE user_id = ? AND peer_alert = 1" (Only userId)
+
+getUnlockedDuressContactIds :: DB.Connection -> User -> IO [Int64]
+getUnlockedDuressContactIds db User {userId} =
+  map fromOnly <$> DB.query db "SELECT contact_id FROM contact_duress WHERE user_id = ? AND session_key IS NOT NULL" (Only userId)

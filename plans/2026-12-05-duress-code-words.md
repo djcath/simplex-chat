@@ -58,6 +58,9 @@ shows the contact a private alert cue.
 | `/_duress clear @<contactId>` | clears the duress alert for a contact |
 | `/_duress accept @<contactId>` | applies the contact's changed phrases, after checking in person |
 | `/_duress decoy @<contactId>` | the contact's decoy as this side sees it, while they are under duress |
+| `/_duress info @<contactId>` | the duress state of a chat, for the apps |
+| `/_duress alerts <userId>` | the contacts under duress, for the apps' alert cue after a restart |
+| `/_duress lock all <userId>` | locks every unlocked chat: apps call it on background, screen off or panic |
 
 - History storage: on lock, in one transaction, the contact's chat items (all but
   the chat banner) are written to the vault the session opened, as their stored

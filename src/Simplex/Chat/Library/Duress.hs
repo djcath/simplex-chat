@@ -19,11 +19,13 @@ module Simplex.Chat.Library.Duress
     lockDuressChat,
     receiveDuressDecoy,
     getDuressDecoy,
+    getDuressInfo,
+    lockAllDuressChats,
   )
 where
 
 import Control.Logger.Simple (logError)
-import Control.Monad (unless, void, when)
+import Control.Monad (forM_, unless, void, when)
 import Control.Monad.IO.Class (liftIO)
 import Crypto.Random (getRandomBytes)
 import qualified Data.Aeson as J
@@ -36,13 +38,14 @@ import Data.Time.Clock (getCurrentTime)
 import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Duress.Decoy (DecoyLine, decoySeedLen, generateDecoy, mirrorDecoy)
 import Simplex.Chat.Controller
-import Simplex.Chat.Library.Internal (sendDirectContactMessage)
+import Simplex.Chat.Library.Internal (chatStoreCxt, sendDirectContactMessage)
 import Simplex.Chat.Protocol
+import Simplex.Chat.Store.Direct (getContact)
 import Simplex.Chat.Store.Duress
 import Simplex.Chat.Types
 import Simplex.Messaging.Compression (compress1, limitDecompress1)
 import Simplex.Messaging.Encoding (smpDecode, smpEncode)
-import Simplex.Messaging.Util (tshow)
+import Simplex.Messaging.Util (catchAllErrors, tshow)
 
 -- | Hashes the user's phrases, sends them to the contact and keeps no copy. The contact must be
 -- verified: the setup trusts the connection not to be intercepted.
@@ -195,6 +198,29 @@ receiveDuressDecoy user ct (B64UrlByteString decoy) = withStore' $ \db -> setPee
 
 getDuressDecoy :: User -> Contact -> CM [DecoyLine]
 getDuressDecoy user ct = maybe [] (fromMaybe [] . peerDecoyOpen) <$> withStore' (\db -> getContactDuress db user ct)
+
+getDuressInfo :: User -> Contact -> CM DuressInfo
+getDuressInfo user ct = toInfo <$> withStore' (\db -> getContactDuress db user ct)
+  where
+    toInfo = \case
+      Nothing -> DuressInfo False False False False False False
+      Just ContactDuress {ownKeys, peerSetup, peerSetupPending, peerAlert, ownVaults, sessionKey} ->
+        DuressInfo
+          { ownPhrasesSet = isJust ownKeys,
+            contactPhrasesSet = isJust peerSetup,
+            contactPhrasesChanged = isJust peerSetupPending,
+            contactAlert = peerAlert,
+            chatProtected = isJust ownVaults,
+            chatLocked = isJust ownVaults && isNothing sessionKey
+          }
+
+-- | For the apps to call when they go to the background, the screen turns off, or on a panic gesture.
+lockAllDuressChats :: User -> CM ()
+lockAllDuressChats user = do
+  ctIds <- withStore' $ \db -> getUnlockedDuressContactIds db user
+  cxt <- chatStoreCxt
+  forM_ ctIds $ \ctId ->
+    (withStore (\db -> getContact db cxt user ctId) >>= lockDuressChat user) `catchAllErrors` eToView
 
 duressE :: Either D.DuressError a -> CM a
 duressE = either (throwCmdError . show) pure

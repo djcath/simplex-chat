@@ -174,6 +174,14 @@ chatResponseToView hu cfg@ChatConfig {logLevel, showReactions, showFullLinks, te
   CRBroadcastSent u mc s f t -> ttyUser u $ viewSentBroadcast mc s f ts tz t
   CRCmdOk u_ -> ttyUser' u_ ["ok"]
   CRContactDuressDecoy u _ ls -> ttyUser u [plain $ show [(if decoySent then 1 else 0 :: Int, T.unpack decoyText) | DecoyLine {decoySent, decoyText} <- ls]]
+  CRContactDuressInfo u c DuressInfo {ownPhrasesSet, contactPhrasesSet, contactPhrasesChanged, contactAlert, chatProtected, chatLocked} ->
+    ttyUser
+      u
+      [ ttyContact' c <> ": duress",
+        "own phrases: " <> yesNo ownPhrasesSet <> ", contact phrases: " <> yesNo contactPhrasesSet <> ", changed: " <> yesNo contactPhrasesChanged,
+        "alert: " <> yesNo contactAlert <> ", protected: " <> yesNo chatProtected <> ", locked: " <> yesNo chatLocked
+      ]
+  CRDuressAlerts u ctIds -> ttyUser u [plain $ "duress alerts: " <> show ctIds]
   CRChatHelp section -> case section of
     HSMain -> chatHelpInfo
     HSFiles -> filesHelpInfo
@@ -3063,6 +3071,9 @@ connEntityLabel = \case
 
 ttyContact :: ContactName -> StyledString
 ttyContact = styled (colored Green) . viewName
+
+yesNo :: Bool -> StyledString
+yesNo b = if b then "yes" else "no"
 
 ttyContact' :: Contact -> StyledString
 ttyContact' Contact {localDisplayName = c} = ttyContact c

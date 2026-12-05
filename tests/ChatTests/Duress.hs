@@ -24,6 +24,7 @@ chatDuressTests = do
   it "changed phrases apply only after the contact accepts them" testDuressChangedPhrases
   it "history leaves the database on lock and only the clear phrase brings it back" testDuressHistory
   it "contact sees the decoy the user's screen shows, only after a duress unlock" testDuressContactSeesDecoy
+  it "apps read the duress state, the contacts under duress, and lock all chats at once" testDuressAppState
 
 testDuressUnlock :: HasCallStack => TestParams -> IO ()
 testDuressUnlock =
@@ -177,6 +178,44 @@ testDuressContactSeesDecoy =
     getChat cc = do
       cc ##> "/_get chat @2 count=100"
       chat <$> getTermLine cc
+
+testDuressAppState :: HasCallStack => TestParams -> IO ()
+testDuressAppState =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    alice ##> "/_duress info @2"
+    alice <## "bob: duress"
+    alice <## "own phrases: no, contact phrases: no, changed: no"
+    alice <## "alert: no, protected: no, locked: no"
+    setupDuress_ alice bob
+    alice ##> "/_duress info @2"
+    alice <## "bob: duress"
+    alice <## "own phrases: yes, contact phrases: yes, changed: no"
+    alice <## "alert: no, protected: yes, locked: no"
+    alice ##> "/_duress lock all 1"
+    alice <### ["bob: chat locked", "ok"]
+    alice ##> "/_duress lock all 1"
+    alice <## "ok"
+    alice ##> "/_duress info @2"
+    alice <## "bob: duress"
+    alice <## "own phrases: yes, contact phrases: yes, changed: no"
+    alice <## "alert: no, protected: yes, locked: yes"
+    bob ##> "/_duress alerts 1"
+    bob <## "duress alerts: []"
+    alice #> "@bob blue whale bay"
+    bob <## "alice: duress"
+    bob <# "alice> blue whale bay"
+    alice <## "bob: chat unlocked"
+    bob ##> "/_duress alerts 1"
+    bob <## "duress alerts: [2]"
+    bob ##> "/_duress info @2"
+    bob <## "alice: duress"
+    bob <## "own phrases: yes, contact phrases: yes, changed: no"
+    bob <## "alert: yes, protected: yes, locked: no"
+    bob ##> "/_duress clear @2"
+    bob <## "ok"
+    bob ##> "/_duress alerts 1"
+    bob <## "duress alerts: []"
 
 setupDuress :: HasCallStack => TestCC -> TestCC -> IO ()
 setupDuress alice bob = connectUsers alice bob >> setupDuress_ alice bob

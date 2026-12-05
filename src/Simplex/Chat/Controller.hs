@@ -553,6 +553,9 @@ data ChatCommand
   | APIClearDuressAlert ContactId
   | APIAcceptDuressSetup ContactId
   | APIGetDuressDecoy ContactId
+  | APIGetDuressInfo ContactId
+  | APIGetDuressAlerts UserId
+  | APILockAllDuressChats UserId
   | SetShowMessages ChatName MsgFilter
   | SetSendReceipts ChatName (Maybe Bool)
   | SetShowMemberMessages GroupName ContactName Bool
@@ -877,6 +880,8 @@ data ChatResponse
   | CRBroadcastSent {user :: User, msgContent :: MsgContent, successes :: Int, failures :: Int, timestamp :: UTCTime}
   | CRCmdOk {user_ :: Maybe User}
   | CRContactDuressDecoy {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
+  | CRContactDuressInfo {user :: User, contact :: Contact, duressInfo :: DuressInfo}
+  | CRDuressAlerts {user :: User, contactIds :: [ContactId]}
   | CRChatHelp {helpSection :: HelpSection}
   | CRWelcome {user :: User}
   | CRGroupCreated {user :: User, groupInfo :: GroupInfo}
@@ -1317,6 +1322,19 @@ data DuressPhrases = DuressPhrases {clearWords :: [Text], duressWords :: Text}
 
 instance Show DuressPhrases where
   show _ = "DuressPhrases <hidden>"
+
+-- | What the apps show for a contact: whether each side has set phrases, whether the contact's
+-- changed phrases wait for acceptance, whether the contact is under duress, and the state of this
+-- user's own vaults for the chat.
+data DuressInfo = DuressInfo
+  { ownPhrasesSet :: Bool,
+    contactPhrasesSet :: Bool,
+    contactPhrasesChanged :: Bool,
+    contactAlert :: Bool,
+    chatProtected :: Bool,
+    chatLocked :: Bool
+  }
+  deriving (Show)
 
 newtype AgentQueueId = AgentQueueId QueueId
   deriving (Eq, Show)
@@ -1913,6 +1931,8 @@ withAgent' action = asks smpAgent >>= liftIO . action
 $(JQ.deriveJSON (enumJSON $ dropPrefix "HS") ''HelpSection)
 
 $(JQ.deriveJSON defaultJSON ''DuressPhrases)
+
+$(JQ.deriveJSON defaultJSON ''DuressInfo)
 
 $(JQ.deriveJSON (sumTypeJSON $ dropPrefix "CLQ") ''ChatListQuery)
 
