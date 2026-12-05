@@ -51,6 +51,21 @@ member's info.
 
 Read more in [this post](../../blog/20230103-simplex-chat-v4.4-disappearing-messages.md#connection-security-verification)
 
+## Duress code words
+
+On Android and desktop, you can protect a chat with a contact whose security code you verified. Open the contact's info and tap **Code words**, then **Set code words**:
+
+- **Clear phrases**: 1 to 5 short phrases, 2 to 4 words each. Each works once, so agree a few in person and use them in turn.
+- **Duress phrase**: the phrase to use if someone forces you to unlock the chat, or asks you for your code word.
+
+Your contact does the same on their device. After that, the chat locks when you leave it or the app: its messages leave the app's database, sealed, and only your contact's device can return the key. To unlock, include a clear phrase in your first message, for example "silver canoe at 6?". Your real messages come back.
+
+If you use the duress phrase, a wrong phrase or none, the chat shows a made-up conversation instead, and your contact's app quietly warns them: a faint ring appears around your picture in their chat list. Your app behaves the same whichever phrase you used, so someone watching you can't tell.
+
+When your contact is under duress, open their info, tap **Code words**, then **Show what their screen shows** to see the made-up conversation, and talk only about it.
+
+If your contact sets new code words, accept them only after checking with them in person: someone holding their phone could have set them.
+
 ## Database passphrase
 
 When installed, the app generates a random passphrase for the chat database and

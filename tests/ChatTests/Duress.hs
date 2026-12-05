@@ -6,7 +6,9 @@ module ChatTests.Duress where
 import ChatClient
 import ChatTests.DBUtils
 import ChatTests.Utils
+import Control.Concurrent.STM (newTVarIO)
 import Data.Time.Clock (addUTCTime, getCurrentTime)
+import Simplex.Chat.Controller (ChatConfig (..), defaultChatHooks, ChatHooks (..))
 import qualified Simplex.Messaging.Agent.Store.DB as DB
 import Test.Hspec hiding (it)
 #if defined(dbPostgres)
@@ -25,6 +27,7 @@ chatDuressTests = do
   it "history leaves the database on lock and only the clear phrase brings it back" testDuressHistory
   it "contact sees the decoy the user's screen shows, only after a duress unlock" testDuressContactSeesDecoy
   it "apps read the duress state, the contacts under duress, and lock all chats at once" testDuressAppState
+  it "duress app fixtures" testDuressAppFixtures
 
 testDuressUnlock :: HasCallStack => TestParams -> IO ()
 testDuressUnlock =
@@ -216,6 +219,30 @@ testDuressAppState =
     bob <## "ok"
     bob ##> "/_duress alerts 1"
     bob <## "duress alerts: []"
+
+-- | Recordings for the Kotlin and iOS tests (tests/fixtures/api/duress): the owner's lock and unlock
+-- events and the reloaded chat, the contact's alert and the commands the contact's app calls.
+testDuressAppFixtures :: HasCallStack => TestParams -> IO ()
+testDuressAppFixtures ps = do
+  aliceEvents <- newTVarIO []
+  bobEvents <- newTVarIO []
+  let cfg events = testCfg {chatHooks = defaultChatHooks {eventHook = Just $ \_ evt -> evt <$ recordDuressEvent events evt}}
+  withNewTestChatCfgOpts ps (cfg aliceEvents) testOpts {markRead = False} "alice" aliceProfile $ \alice ->
+    withNewTestChatCfgOpts ps (cfg bobEvents) testOpts {markRead = False} "bob" bobProfile $ \bob -> do
+      setupDuress alice bob
+      eventsFixture "duress/owner-events" aliceEvents $ do
+        lockChat alice
+        alice #> "@bob silver canoe"
+        bob <# "alice> silver canoe"
+        alice <## "bob: chat unlocked"
+      apiFixture "duress/owner" alice [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_get chat @2 count=1", "/_duress info @2"]}
+      lockChat alice
+      eventsFixture "duress/contact-events" bobEvents $ do
+        alice #> "@bob blue whale bay"
+        bob <## "alice: duress"
+        bob <# "alice> blue whale bay"
+        alice <## "bob: chat unlocked"
+      apiFixture "duress/contact" bob [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_duress info @2", "/_duress alerts 1", "/_duress decoy @2"]}
 
 setupDuress :: HasCallStack => TestCC -> TestCC -> IO ()
 setupDuress alice bob = connectUsers alice bob >> setupDuress_ alice bob

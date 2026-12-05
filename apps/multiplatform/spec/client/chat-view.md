@@ -16,6 +16,7 @@ Source: `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 8. [GroupChatInfoView](#8-groupchatinfoview)
 9. [Source Files](#9-source-files)
 10. [Terminal Layout](#10-terminal-layout)
+11. [Duress Code Words](#11-duress-code-words)
 
 ---
 
@@ -558,3 +559,25 @@ Layout controls:
 | Chat theme screen, first section ([`ChatLayoutSection`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt#L1316)) | the chat default, "(chat)" when the chat layout is the default, otherwise "(default)"; the other layout | chat theme record, by [`setChatLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt#L1385) and `apiSetChatUIThemes` |
 | Appearance › Themes, app theme destination ([`ChatLayoutRow`](../../common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt#L950)) | Classic, Terminal; the selection is `profileChatLayout(null)` | `appPrefs.chatLayout` |
 | Appearance › Themes, profile destination | `profileChatLayout(null)` "(default)"; the other layout | profile theme record, by `saveThemeToDatabase` and `apiSetUserUIThemes` |
+
+---
+
+## 11. Duress Code Words
+
+**Location:** [`DuressView.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt)
+
+The core keeps the whole state of a chat's code words (plans/2026-12-05-duress-code-words.md); the app reads it with `apiGetDuressInfo` and sends commands. The "Code words" row ([`DuressButton`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt#L1221)) shows in ChatInfoView only for a verified contact.
+
+| Function | Role |
+|---|---|
+| [`DuressView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L39) | Loads `DuressInfo`, opens the other screens, confirms accepting changed phrases and destroying the key |
+| [`DuressLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L100) | Two sections: the user's code words with the chat's lock state; the contact's code words with the alert actions |
+| [`validDuressPhrases`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L164) | The core's rules (1 to 5 clear phrases, 2 to 4 words and 8 letters each, all distinct after normalising), to enable Save |
+| [`DuressPhrasesView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L170) | Clear phrases (masked fields, up to 5) and the duress phrase; Save calls `apiSetDuressPhrases` |
+| [`DuressDecoyView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L214) | The contact's decoy as the user's side sees it, from `apiGetDuressDecoy` |
+| [`lockDuressChatsOnLeave`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L254) | Collected from MainScreen ([App.kt](../../common/src/commonMain/kotlin/chat/simplex/common/App.kt#L265)): leaving a direct chat locks it |
+
+Locking: [`AppLock.appWasHidden`](../../common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt#L288) calls `apiLockAllDuressChats` (Android pause and stop, desktop window focus loss, call end). The alert cue is a faint ring on the contact's avatar in [`ChatPreviewView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt#L411) while the contact is in `ChatModel.duressAlertContactIds`.
+
+[GAP] No idle timeout and no panic gesture yet: a chat stays unlocked while it is open and the app is in front.
+
