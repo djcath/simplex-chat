@@ -8,7 +8,8 @@ import ChatTests.DBUtils
 import ChatTests.Utils
 import Control.Concurrent.STM (newTVarIO)
 import Data.Time.Clock (addUTCTime, getCurrentTime)
-import Simplex.Chat.Controller (ChatConfig (..), defaultChatHooks, ChatHooks (..))
+import Simplex.Chat.Controller (ChatConfig (..), ChatHooks (..), defaultChatHooks)
+import Simplex.Chat.Options (ChatOpts (..))
 import qualified Simplex.Messaging.Agent.Store.DB as DB
 import Test.Hspec hiding (it)
 #if defined(dbPostgres)
