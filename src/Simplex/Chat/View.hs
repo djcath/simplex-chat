@@ -462,6 +462,11 @@ chatEventToView hu ChatConfig {logLevel, showReactions, showReceipts, testView} 
   CEvtChatItemDeletedNotFound u Contact {localDisplayName = c} _ -> ttyUser u [ttyFrom $ c <> "> [deleted - original message not found]"]
   CEvtUserAcceptedGroupSent u _g _ -> ttyUser u [] -- [ttyGroup' g <> ": joining the group..."]
   CEvtContactDeletedByContact u c -> ttyUser u [ttyFullContact c <> " deleted contact with you"]
+  CEvtContactDuressSetup u c -> ttyUser u [ttyContact' c <> ": duress phrases received"]
+  CEvtContactDuressChanged u c -> ttyUser u [ttyContact' c <> ": new duress phrases, accept them in person"]
+  CEvtContactDuressAlert u c -> ttyUser u [ttyContact' c <> ": duress"]
+  CEvtDuressChatUnlocked u c -> ttyUser u [ttyContact' c <> ": chat unlocked"]
+  CEvtDuressChatLocked u c -> ttyUser u [ttyContact' c <> ": chat locked"]
   CEvtAcceptingContactRequest u c -> ttyUser u $ viewAcceptingContactRequest c
   CEvtAcceptingBusinessRequest u g -> ttyUser u $ viewAcceptingBusinessRequest g
   CEvtContactRequestAlreadyAccepted u c -> ttyUser u [ttyFullContact c <> ": sent you a duplicate contact request, but you are already connected, no action needed"]

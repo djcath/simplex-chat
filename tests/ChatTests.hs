@@ -4,6 +4,7 @@ import ChatTests.ChatList
 import ChatTests.ChatRelays
 import ChatTests.DBUtils
 import ChatTests.Direct
+import ChatTests.Duress
 import ChatTests.Files
 import ChatTests.Forward
 import ChatTests.Groups
@@ -14,6 +15,7 @@ import Test.Hspec hiding (it)
 chatTests :: SpecWith TestParams
 chatTests = do
   describe "direct tests" chatDirectTests
+  describe "duress tests" chatDuressTests
   describe "forward tests" chatForwardTests
   describe "group tests" chatGroupTests
   describe "chat relay tests" chatRelayTests

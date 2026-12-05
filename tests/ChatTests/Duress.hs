@@ -1,0 +1,118 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module ChatTests.Duress where
+
+import ChatClient
+import ChatTests.DBUtils
+import ChatTests.Utils
+import Test.Hspec hiding (it)
+
+chatDuressTests :: SpecWith TestParams
+chatDuressTests = do
+  it "clear phrase unlocks without alert, duress and wrong phrases alert the contact" testDuressUnlock
+  it "clear phrases are single-use" testDuressClearPhraseSingleUse
+  it "contact can force a relock" testDuressRequestCheck
+  it "phrases need a verified contact" testDuressNeedsVerification
+  it "changed phrases apply only after the contact accepts them" testDuressChangedPhrases
+
+testDuressUnlock :: HasCallStack => TestParams -> IO ()
+testDuressUnlock =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    lockChat alice
+    alice #> "@bob hey, silver canoe at 6?"
+    bob <# "alice> hey, silver canoe at 6?"
+    alice <## "bob: chat unlocked"
+    lockChat alice
+    alice #> "@bob blue whale bay, how are you"
+    bob <## "alice: duress"
+    bob <# "alice> blue whale bay, how are you"
+    alice <## "bob: chat unlocked"
+    lockChat alice
+    alice #> "@bob hello"
+    bob <## "alice: duress"
+    bob <# "alice> hello"
+    alice <## "bob: chat unlocked"
+    bob ##> "/_duress clear @2"
+    bob <## "ok"
+
+testDuressClearPhraseSingleUse :: HasCallStack => TestParams -> IO ()
+testDuressClearPhraseSingleUse =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    lockChat alice
+    alice #> "@bob orange kettle later?"
+    bob <# "alice> orange kettle later?"
+    alice <## "bob: chat unlocked"
+    lockChat alice
+    alice #> "@bob orange kettle later?"
+    bob <## "alice: duress"
+    bob <# "alice> orange kettle later?"
+    alice <## "bob: chat unlocked"
+
+testDuressRequestCheck :: HasCallStack => TestParams -> IO ()
+testDuressRequestCheck =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    bob ##> "/_duress check @2"
+    bob <## "ok"
+    alice <## "bob: chat locked"
+    alice #> "@bob silver canoe, all fine"
+    bob <# "alice> silver canoe, all fine"
+    alice <## "bob: chat unlocked"
+
+testDuressNeedsVerification :: HasCallStack => TestParams -> IO ()
+testDuressNeedsVerification =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    connectUsers alice bob
+    alice ##> setPhrasesCmd
+    alice <## "bad chat command: verify the contact's security code before setting duress phrases"
+
+testDuressChangedPhrases :: HasCallStack => TestParams -> IO ()
+testDuressChangedPhrases =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    alice ##> "/_duress set @2 {\"clearWords\":[\"purple lamp post\"],\"duressWords\":\"grey stone wall\"}"
+    alice <## "ok"
+    bob <## "alice: new duress phrases, accept them in person"
+    lockChat alice
+    alice #> "@bob purple lamp post"
+    bob <## "alice: duress"
+    bob <# "alice> purple lamp post"
+    alice <## "bob: chat unlocked"
+    bob ##> "/_duress accept @2"
+    bob <## "ok"
+    lockChat alice
+    alice #> "@bob purple lamp post again"
+    bob <# "alice> purple lamp post again"
+    alice <## "bob: chat unlocked"
+    bob ##> "/_duress accept @2"
+    bob <## "bad chat command: no new duress phrases to accept"
+
+setupDuress :: HasCallStack => TestCC -> TestCC -> IO ()
+setupDuress alice bob = do
+  connectUsers alice bob
+  verifyContact alice "bob" bob "alice"
+  alice ##> setPhrasesCmd
+  alice <## "ok"
+  bob <## "alice: duress phrases received"
+  bob ##> "/_duress set @2 {\"clearWords\":[\"green tea pot\"],\"duressWords\":\"red fox runs\"}"
+  bob <## "ok"
+  alice <## "bob: duress phrases received"
+  where
+    verifyContact :: HasCallStack => TestCC -> String -> TestCC -> String -> IO ()
+    verifyContact cc1 name1 cc2 name2 = do
+      cc1 ##> ("/code " <> name1)
+      code <- getTermLine cc1
+      cc1 ##> ("/verify " <> name1 <> " " <> code)
+      cc1 <## "connection verified"
+      cc2 ##> ("/verify " <> name2 <> " " <> code)
+      cc2 <## "connection verified"
+
+setPhrasesCmd :: String
+setPhrasesCmd = "/_duress set @2 {\"clearWords\":[\"orange kettle\",\"silver canoe\"],\"duressWords\":\"blue whale bay\"}"
+
+lockChat :: HasCallStack => TestCC -> IO ()
+lockChat alice = do
+  alice ##> "/_duress lock @2"
+  alice <### ["bob: chat locked", "ok"]

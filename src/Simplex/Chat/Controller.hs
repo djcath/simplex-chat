@@ -545,6 +545,12 @@ data ChatCommand
   | APIVerifyGroupMember GroupId GroupMemberId (Maybe Text)
   | APIEnableContact ContactId
   | APIEnableGroupMember GroupId GroupMemberId
+  | APISetDuressPhrases {contactId :: ContactId, duressPhrases :: DuressPhrases}
+  | APILockDuressChat ContactId
+  | APIRequestDuressCheck ContactId
+  | APIBurnDuressKey ContactId
+  | APIClearDuressAlert ContactId
+  | APIAcceptDuressSetup ContactId
   | SetShowMessages ChatName MsgFilter
   | SetSendReceipts ChatName (Maybe Bool)
   | SetShowMemberMessages GroupName ContactName Bool
@@ -1008,6 +1014,11 @@ data ChatEvent
   | CEvtNameMoved {user :: User, contactIds :: [ContactId], groupIds :: [GroupId]}
   | CEvtGroupMemberUpdated {user :: User, groupInfo :: GroupInfo, fromMember :: GroupMember, toMember :: GroupMember}
   | CEvtContactDeletedByContact {user :: User, contact :: Contact}
+  | CEvtContactDuressSetup {user :: User, contact :: Contact}
+  | CEvtContactDuressChanged {user :: User, contact :: Contact}
+  | CEvtContactDuressAlert {user :: User, contact :: Contact}
+  | CEvtDuressChatUnlocked {user :: User, contact :: Contact}
+  | CEvtDuressChatLocked {user :: User, contact :: Contact}
   | CEvtReceivedContactRequest {user :: User, contactRequest :: UserContactRequest, chat_ :: Maybe AChat}
   | CEvtServiceRequest {user :: User, requestId :: AgentInvId, signerKey :: Maybe C.PublicKeyEd25519, requestData :: J.Object}
   | CEvtServiceReplySent {connectionId :: AgentConnId}
@@ -1298,6 +1309,11 @@ instance FromJSON UserPwd where
 instance ToJSON UserPwd where
   toJSON (UserPwd p) = toJSON p
   toEncoding (UserPwd p) = toEncoding p
+
+data DuressPhrases = DuressPhrases {clearWords :: [Text], duressWords :: Text}
+
+instance Show DuressPhrases where
+  show _ = "DuressPhrases <hidden>"
 
 newtype AgentQueueId = AgentQueueId QueueId
   deriving (Eq, Show)
@@ -1892,6 +1908,8 @@ withAgent' :: (AgentClient -> IO a) -> CM' a
 withAgent' action = asks smpAgent >>= liftIO . action
 
 $(JQ.deriveJSON (enumJSON $ dropPrefix "HS") ''HelpSection)
+
+$(JQ.deriveJSON defaultJSON ''DuressPhrases)
 
 $(JQ.deriveJSON (sumTypeJSON $ dropPrefix "CLQ") ''ChatListQuery)
 

@@ -63,6 +63,20 @@ duressTests = do
       openVault (decoyKey keys) vaults `shouldBe` Just "decoy"
       other <- newVaultKeys
       openVault (realKey other) vaults `shouldBe` Nothing
+    it "re-seals only the vault the session key opens, and both vaults keep one length" $ do
+      keys <- newVaultKeys
+      Right vaults <- sealVaults keys "real" "decoy"
+      Right vaults'@SealedVaults {vaultA, vaultB} <- resealVault (realKey keys) (B.replicate 10000 65) vaults
+      B.length vaultA `shouldBe` B.length vaultB
+      B.length vaultA > B.length (vaultA' vaults) `shouldBe` True
+      openVault (realKey keys) vaults' `shouldBe` Just (B.replicate 10000 65)
+      openVault (decoyKey keys) vaults' `shouldBe` Just "decoy"
+      Right vaults'' <- resealVault (decoyKey keys) "decoy, later" vaults'
+      openVault (decoyKey keys) vaults'' `shouldBe` Just "decoy, later"
+      openVault (realKey keys) vaults'' `shouldBe` Just (B.replicate 10000 65)
+      other <- newVaultKeys
+      Left e <- resealVault (realKey other) "x" vaults''
+      e `shouldBe` DEVaultKeyMismatch
     it "opens the vault matching the key the peer returned" $ do
       (kp, record, keys, wrapped) <- lockedChat
       Right vaults <- sealVaults keys "real" "decoy"
@@ -77,8 +91,11 @@ duressTests = do
       kp <- newDuressKeyPair
       record <- phrases
       keys <- newVaultKeys
-      Right wrapped <- lockChat (duressPublicKey kp) keys
+      Right wrapped <- wrapVaultKeys (duressPublicKey kp) keys
       pure (kp, record, keys, wrapped)
+
+vaultA' :: SealedVaults -> B.ByteString
+vaultA' SealedVaults {vaultA} = vaultA
 
 shouldReturnLeft :: (Show a, Show e, Eq e) => IO (Either e a) -> e -> Expectation
 shouldReturnLeft action e = action >>= \case

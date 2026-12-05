@@ -1,0 +1,143 @@
+{-# LANGUAGE DuplicateRecordFields #-}
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NamedFieldPuns #-}
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | Duress code words in direct chats: setup, per-session lock and unlock, and the contact's answer.
+--
+-- Threat model and data flow: plans/2026-12-05-duress-code-words.md. Every outcome of an unlock
+-- looks the same on the owner's device: it sends the same events, receives a 32-byte key and
+-- shows whichever vault that key opens. Only the contact's device learns the outcome.
+module Simplex.Chat.Library.Duress
+  ( setDuressPhrases,
+    receiveDuressSetup,
+    acceptDuressSetup,
+    sendDuressUnlockIfLocked,
+    receiveDuressUnlock,
+    answerDuressUnlock,
+    receiveDuressKey,
+    lockDuressChat,
+  )
+where
+
+import Control.Logger.Simple (logError)
+import Control.Monad (forM_, unless, void, when)
+import Control.Monad.IO.Class (liftIO)
+import Data.Maybe (isJust, isNothing)
+import Data.Text (Text)
+import qualified Simplex.Chat.Duress as D
+import Simplex.Chat.Controller
+import Simplex.Chat.Library.Internal (sendDirectContactMessage)
+import Simplex.Chat.Protocol
+import Simplex.Chat.Store.Duress
+import Simplex.Chat.Types
+import Simplex.Messaging.Util (tshow)
+
+-- | Hashes the user's phrases, sends them to the contact and keeps no copy. The contact must be
+-- verified: the setup trusts the connection not to be intercepted.
+setDuressPhrases :: User -> Contact -> [Text] -> Text -> CM ()
+setDuressPhrases user ct clear duress = do
+  unless (isJust $ contactSecurityCode ct) $ throwCmdError "verify the contact's security code before setting duress phrases"
+  record <- liftIO (D.newPhraseRecord clear duress) >>= either (throwCmdError . show) pure
+  d_ <- withStore' $ \db -> getContactDuress db user ct
+  kp <- maybe (liftIO D.newDuressKeyPair) pure (ownKeys =<< d_)
+  void $ sendDirectContactMessage user ct $ XDuressSetup $ duressSetup (D.duressPublicKey kp) record
+  withStore' $ \db -> setOwnDuressKeys db user ct kp
+  createOwnVaults user ct
+
+-- | The first setup applies at once. A later one waits for this user to accept it in person:
+-- whoever holds the contact's phone could otherwise replace their phrases with ones they know.
+receiveDuressSetup :: User -> Contact -> DuressSetup -> CM ()
+receiveDuressSetup user ct setup = do
+  d_ <- withStore' $ \db -> getContactDuress db user ct
+  case peerSetup =<< d_ of
+    Nothing -> do
+      applyPeerSetup user ct d_ setup
+      toView $ CEvtContactDuressSetup user ct
+    Just _ -> do
+      withStore' $ \db -> setPeerSetupPending db user ct setup
+      toView $ CEvtContactDuressChanged user ct
+
+acceptDuressSetup :: User -> Contact -> CM ()
+acceptDuressSetup user ct = do
+  d_ <- withStore' $ \db -> getContactDuress db user ct
+  case peerSetupPending =<< d_ of
+    Just setup -> applyPeerSetup user ct d_ setup
+    Nothing -> throwCmdError "no new duress phrases to accept"
+
+applyPeerSetup :: User -> Contact -> Maybe ContactDuress -> DuressSetup -> CM ()
+applyPeerSetup user ct d_ setup@DuressSetup {publicKey = B64UrlByteString peerPub} = do
+  withStore' $ \db -> setPeerDuressSetup db user ct peerPub setup
+  -- keys wrapped to a previous key of the contact can no longer be returned: the vaults are made again
+  let keyChanged = maybe False (\d -> peerPublicKey d /= Just peerPub && isJust (ownVaults d)) d_
+  createOwnVaults_ keyChanged user ct
+
+createOwnVaults :: User -> Contact -> CM ()
+createOwnVaults = createOwnVaults_ False
+
+-- | Needs both setups: the contact's key, to wrap to, and this user's own, so that the contact can check phrases.
+createOwnVaults_ :: Bool -> User -> Contact -> CM ()
+createOwnVaults_ replace user ct =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownKeys = Just _, peerPublicKey = Just peerPub, ownVaults}
+      | replace || isNothing ownVaults -> do
+          keys@D.VaultKeys {realKey} <- liftIO D.newVaultKeys
+          sealed <- liftIO (D.sealVaults keys "" "") >>= duressE
+          wrapped <- liftIO (D.wrapVaultKeys peerPub keys) >>= duressE
+          withStore' $ \db -> setOwnVaults db user ct OwnVaults {wrappedKeys = wrapped, sealedVaults = sealed} realKey
+    _ -> pure ()
+
+-- | Sent before the first content message of a session; the contact checks the phrase in that message.
+sendDuressUnlockIfLocked :: User -> Contact -> CM ()
+sendDuressUnlockIfLocked user ct =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownVaults = Just OwnVaults {wrappedKeys = D.WrappedVaultKeys w}, sessionKey = Nothing, unlockSent = False} -> do
+      void $ sendDirectContactMessage user ct $ XDuressUnlock $ B64UrlByteString w
+      withStore' $ \db -> setUnlockSent db user ct
+    _ -> pure ()
+
+receiveDuressUnlock :: User -> Contact -> B64UrlByteString -> CM ()
+receiveDuressUnlock user ct (B64UrlByteString w) =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownKeys = Just _, peerSetup = Just _} -> withStore' $ \db -> setPeerPendingUnlock db user ct $ D.WrappedVaultKeys w
+    _ -> logError "x.duress.unlock without duress setup"
+
+-- | Runs on the first content message after the contact's unlock. Every outcome sends a key.
+answerDuressUnlock :: User -> Contact -> MsgContainer -> CM ()
+answerDuressUnlock user ct MsgContainer {content} =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownKeys = Just kp, peerSetup = Just setup@DuressSetup {publicKey = B64UrlByteString peerPub}, peerPendingUnlock = Just wrapped} ->
+      case D.answerUnlock kp (duressPhraseRecord setup) wrapped (msgContentText content) of
+        Left e -> do
+          withStore' $ \db -> setPeerUnlockAnswered db user ct setup True
+          logError $ "duress unlock: " <> tshow e
+        Right D.UnlockAnswer {returnedKey, duressAlert, remainingPhrases} -> do
+          void $ sendDirectContactMessage user ct $ XDuressKey $ B64UrlByteString $ D.vaultKeyBytes returnedKey
+          withStore' $ \db -> setPeerUnlockAnswered db user ct (duressSetup peerPub remainingPhrases) duressAlert
+          when duressAlert $ toView $ CEvtContactDuressAlert user ct
+    _ -> pure ()
+
+receiveDuressKey :: User -> Contact -> B64UrlByteString -> CM ()
+receiveDuressKey user ct (B64UrlByteString k) =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Nothing, unlockSent = True} ->
+      case D.vaultKeyFromBytes k of
+        Just vKey | isJust (D.openVault vKey sealedVaults) -> do
+          withStore' $ \db -> setOwnSession db user ct sealedVaults (Just vKey)
+          toView $ CEvtDuressChatUnlocked user ct
+        _ -> logError "x.duress.key opens no vault"
+    _ -> logError "x.duress.key without a pending unlock"
+
+-- | Re-seals the vault this session opened and drops the session key.
+lockDuressChat :: User -> Contact -> CM ()
+lockDuressChat user ct =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Just vKey} -> do
+      forM_ (D.openVault vKey sealedVaults) $ \history -> do
+        sealedVaults' <- liftIO (D.resealVault vKey history sealedVaults) >>= duressE
+        withStore' $ \db -> setOwnSession db user ct sealedVaults' Nothing
+        toView $ CEvtDuressChatLocked user ct
+    _ -> pure ()
+
+duressE :: Either D.DuressError a -> CM a
+duressE = either (throwCmdError . show) pure

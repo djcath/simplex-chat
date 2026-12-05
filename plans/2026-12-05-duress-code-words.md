@@ -24,42 +24,52 @@ shows the contact a private alert cue.
 - `Simplex.Chat.Duress`: pure core, tested in `/Duress code words/`.
   - `newPhraseRecord`: hashes 1 to 5 clear phrases and one duress phrase on the
     owner's device; the record is sent to the contact and not kept.
-  - `lockChat`: wraps fresh real and decoy vault keys to the contact's X25519
-    duress key (ephemeral DH, HKDF-SHA256, ChaCha20-Poly1305).
-  - `sealVaults` / `openVault`: both vaults padded to one size bucket, stored in
-    random order; the owner's device opens whichever vault the returned key fits.
+  - `wrapVaultKeys`: wraps the real and decoy vault keys once, when both setups
+    are exchanged, to the contact's X25519 duress key (ephemeral DH,
+    HKDF-SHA256, ChaCha20-Poly1305). The device then holds neither key at rest.
+  - `sealVaults` / `resealVault` / `openVault`: two vaults of one length, in
+    random order. A session re-seals only the vault its key opens, then both are
+    extended with random filler to one length, so a duress session never needs
+    the real key and sizes never show which vault is in use.
   - `checkPhrase` / `answerUnlock`: the contact's device scans the first 24
     words; the duress phrase wins over a clear phrase; a matched clear phrase is
     consumed; every outcome returns a 32-byte key.
+- Migration `20261205_contact_duress` (SQLite and Postgres, schema dumps updated).
+- `Simplex.Chat.Store.Duress` and `Simplex.Chat.Library.Duress`: setup,
+  lock, unlock and answer.
 - Protocol events and their tests (`/SimpleX chat protocol/`):
 
 | Event | Params | Sent by |
 |---|---|---|
-| `x.duress.setup` | `setup`: public key, salt, phrase hashes | each party, once, after verification |
-| `x.duress.unlock` | `wrappedKeys` | owner, with the first message of a session |
-| `x.duress.key` | `vaultKey` | contact, in reply |
+| `x.duress.setup` | `setup`: public key, salt, phrase hashes | each party, after verification |
+| `x.duress.unlock` | `wrappedKeys` | owner, before the first message of a session |
+| `x.duress.key` | `vaultKey` | contact, on the first message after the unlock |
 | `x.duress.check` | none | either party, to force a relock |
+
+- Commands (undocumented in the bot API):
+
+| Command | Effect |
+|---|---|
+| `/_duress set @<contactId> {"clearWords":[...],"duressWords":"..."}` | sends this user's phrases; the contact must be verified |
+| `/_duress lock @<contactId>` | ends the session: re-seals the open vault, drops its key |
+| `/_duress check @<contactId>` | asks the contact's device to relock |
+| `/_duress burn @<contactId>` | deletes this user's duress key: the contact's vaults can never open again |
+| `/_duress clear @<contactId>` | clears the duress alert for a contact |
+
+- Events: `contactDuressSetup`, `contactDuressAlert` (contact's device only),
+  `duressChatUnlocked` and `duressChatLocked` (owner's device, the same for every
+  outcome). Chat scenario tests: `/SimpleX chat client/duress tests/`.
 
 ## Remaining work
 
-1. Migration `M20261205_duress` (SQLite and Postgres, schema dumps regenerated):
-   - `duress_own`: per contact, own duress key pair, wrapped vault keys, sealed vaults, locked flag.
-   - `duress_peer`: per contact, the contact's phrase record and public key, alert state.
-2. Subscriber (`Library/Subscriber.hs`, direct-contact branch beside `XInfoProbeOk`):
-   - `XDuressSetup`: store the record; reject unless the contact is verified.
-   - `XDuressUnlock`: hold the wrapped keys until the next `XMsgNew` from that
-     contact, then run `answerUnlock` on its text, store the consumed record, set
-     the alert state, and reply `XDuressKey`. No chat item is created.
-   - `XDuressKey`: open the matching vault, restore its items, mark unlocked.
-   - `XDuressCheck`: relock now.
-3. Commands (`Library/Commands.hs`) and API docs: `APISetDuressPhrases`,
-   `APILockChat`, `APIDuressBurnKey`; event `CEvtContactDuressAlert` for the
-   contact's app only.
-4. History storage: chat items of a locked contact move into the sealed vault
-   (serialized, compressed); items received during a duress session go to the
-   decoy vault only.
-5. Decoy generator: on-device small-talk model, seeded per chat, no shared
-   phrase lists, lines checked against earlier lines of that chat.
-6. Apps: setup screen (in person, after verification), session lock on
+1. History storage: on lock, the contact's chat items move into the open vault
+   (serialized, compressed) and are deleted; on unlock, the opened vault's items
+   are restored. Today the vaults hold empty history.
+2. Decoy generator: on-device small-talk model, seeded per chat, no shared
+   phrase lists, lines checked against earlier lines of that chat; it fills the
+   decoy vault, and messages of a duress session go to the decoy vault only.
+3. Contact's side in pretend mode: on an alert, the contact's app shows its own
+   decoy history of that chat, so both sides refer to the same past.
+4. Apps: setup screen (in person, after verification), session lock on
    background, screen off, idle timeout and panic gesture, covert mode, alert cue.
-7. Tamarin model of setup, lock and unlock; external audit before release.
+5. Tamarin model of setup, lock and unlock; external audit before release.

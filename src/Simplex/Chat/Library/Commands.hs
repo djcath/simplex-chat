@@ -85,6 +85,7 @@ import Simplex.Chat.ProfileGenerator (generateRandomProfile)
 import Simplex.Chat.Protocol
 import Simplex.Chat.Remote
 import Simplex.Chat.Remote.Types
+import Simplex.Chat.Library.Duress (acceptDuressSetup, lockDuressChat, sendDuressUnlockIfLocked, setDuressPhrases)
 import Simplex.Chat.Library.Internal
 import Simplex.Chat.Stats
 import Simplex.Chat.Store
@@ -94,6 +95,7 @@ import Simplex.Chat.Store.ContactRequest
 import Simplex.Chat.Store.Connections
 import Simplex.Chat.Store.Delivery
 import Simplex.Chat.Store.Direct
+import Simplex.Chat.Store.Duress (burnPeerDuress, clearPeerAlert)
 import Simplex.Chat.Store.Files
 import Simplex.Chat.Store.Groups
 import Simplex.Chat.Store.Messages
@@ -2165,6 +2167,30 @@ processChatCommand cxt nm = \case
         withFastStore' $ \db -> setAuthErrCounter db user conn 0
         ok user
       _ -> throwChatError CEGroupMemberNotActive
+  APISetDuressPhrases contactId DuressPhrases {clearWords, duressWords} -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    setDuressPhrases user ct clearWords duressWords
+    ok user
+  APILockDuressChat contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    lockDuressChat user ct
+    ok user
+  APIRequestDuressCheck contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    void $ sendDirectContactMessage user ct XDuressCheck
+    ok user
+  APIBurnDuressKey contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    withFastStore' $ \db -> burnPeerDuress db user ct
+    ok user
+  APIClearDuressAlert contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    withFastStore' $ \db -> clearPeerAlert db user ct
+    ok user
+  APIAcceptDuressSetup contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    acceptDuressSetup user ct
+    ok user
   SetShowMessages cName ntfOn -> updateChatSettings cName (\cs -> cs {enableNtfs = ntfOn})
   SetSendReceipts cName rcptsOn_ -> updateChatSettings cName (\cs -> cs {sendRcpts = rcptsOn_})
   SetShowMemberMessages gName mName showMessages -> withUser $ \user -> do
@@ -5066,6 +5092,7 @@ processChatCommand cxt nm = \case
       ct <- withFastStore $ \db -> getContact db cxt user contactId
       assertDirectAllowed user MDSnd ct XMsgNew_
       assertVoiceAllowed ct
+      sendDuressUnlockIfLocked user ct
       processComposedMessages ct
       where
         assertVoiceAllowed :: Contact -> CM ()
@@ -7093,6 +7120,12 @@ chatCommandP =
       "/_verify code #" *> (APIVerifyGroupMember <$> A.decimal <* A.space <*> A.decimal <*> optional (A.space *> verifyCodeP)),
       "/_enable @" *> (APIEnableContact <$> A.decimal),
       "/_enable #" *> (APIEnableGroupMember <$> A.decimal <* A.space <*> A.decimal),
+      "/_duress set @" *> (APISetDuressPhrases <$> A.decimal <* A.space <*> jsonP),
+      "/_duress lock @" *> (APILockDuressChat <$> A.decimal),
+      "/_duress check @" *> (APIRequestDuressCheck <$> A.decimal),
+      "/_duress burn @" *> (APIBurnDuressKey <$> A.decimal),
+      "/_duress clear @" *> (APIClearDuressAlert <$> A.decimal),
+      "/_duress accept @" *> (APIAcceptDuressSetup <$> A.decimal),
       "/code " *> char_ '@' *> (GetContactCode <$> displayNameP),
       "/code #" *> (GetGroupMemberCode <$> displayNameP <* A.space <* char_ '@' <*> displayNameP),
       "/verify " *> char_ '@' *> (VerifyContact <$> displayNameP <*> optional (A.space *> verifyCodeP)),

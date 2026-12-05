@@ -11,11 +11,13 @@
 -- So the user's own device holds nothing that depends on the user's phrases:
 -- only the peer's device stores their salted hashes and decides the outcome.
 --
--- Each chat keeps two history vaults on the device, real and decoy, sealed under
--- fresh keys at every session end and stored in random order at equal size.
--- Both keys are wrapped to the peer's duress public key, so the device alone cannot
--- open either vault. On the next session the peer's device returns the real key
--- for a clear phrase, and the decoy key for the duress phrase, a wrong phrase or none.
+-- Each chat keeps two history vaults on the device, real and decoy, always of equal
+-- length, in random order. Their keys are wrapped once to the peer's duress public key
+-- and then dropped, so the device alone opens neither vault. At the start of each
+-- session the peer's device returns the real key for a clear phrase, and the decoy
+-- key for the duress phrase, a wrong phrase or none. The device keeps the returned key
+-- until the session ends and then re-seals only the vault it opened: a duress session
+-- never needs, and never has, the real key.
 module Simplex.Chat.Duress
   ( DuressError (..),
     DuressKeyPair (..),
@@ -34,8 +36,9 @@ module Simplex.Chat.Duress
     newVaultKeys,
     vaultKeyBytes,
     vaultKeyFromBytes,
-    lockChat,
+    wrapVaultKeys,
     sealVaults,
+    resealVault,
     openVault,
     checkPhrase,
     answerUnlock,
@@ -60,6 +63,7 @@ import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.Char (isAlphaNum)
 import Data.List (findIndex, nub)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Text.Encoding (encodeUtf8)
@@ -74,6 +78,7 @@ data DuressError
   | DEBadPublicKey
   | DEBadSecretKey
   | DEBadWrappedKeys
+  | DEVaultKeyMismatch
   | DECrypto String
   deriving (Eq, Show)
 
@@ -208,10 +213,10 @@ vaultKeyFromBytes bs
   | B.length bs == vaultKeyLen = Just $ VaultKey $ BA.convert bs
   | otherwise = Nothing
 
--- | Run at every session end. The caller must then drop its references to the vault keys:
+-- | Run once, when both parties have exchanged their setup. The caller then drops both keys:
 -- from this point only the peer can return either of them.
-lockChat :: ByteString -> VaultKeys -> IO (Either DuressError WrappedVaultKeys)
-lockChat peerPub VaultKeys {realKey = VaultKey r, decoyKey = VaultKey d} =
+wrapVaultKeys :: ByteString -> VaultKeys -> IO (Either DuressError WrappedVaultKeys)
+wrapVaultKeys peerPub VaultKeys {realKey = VaultKey r, decoyKey = VaultKey d} =
   case cryptoE (X25519.publicKey peerPub) of
     Left _ -> pure $ Left DEBadPublicKey
     Right pk -> do
@@ -241,28 +246,66 @@ wrapAD, vaultAD :: ByteString
 wrapAD = "veil.duress.wrap.v1"
 vaultAD = "veil.duress.vault.v1"
 
--- | Seals real and decoy history under their keys, padded to one size bucket, in random order.
+-- | Seals the initial real and decoy history, both extended to one length, in random order.
 sealVaults :: VaultKeys -> ByteString -> ByteString -> IO (Either DuressError SealedVaults)
 sealVaults VaultKeys {realKey, decoyKey} real decoy = do
-  let size = bucketSize $ 4 + max (B.length real) (B.length decoy)
-  r <- seal realKey $ pad size real
-  d <- seal decoyKey $ pad size decoy
-  swap <- odd . B.head <$> getRandomBytes 1
-  pure $ (\r' d' -> if swap then SealedVaults d' r' else SealedVaults r' d') <$> r <*> d
-  where
-    seal (VaultKey k) plain = do
-      nonce <- getRandomBytes nonceLen
-      pure $ (nonce <>) <$> aeadSeal k nonce vaultAD plain
+  r_ <- sealVault realKey real
+  d_ <- sealVault decoyKey decoy
+  case (,) <$> r_ <*> d_ of
+    Left e -> pure $ Left e
+    Right (r, d) -> do
+      let len = max (B.length r) (B.length d)
+      r' <- extendTo len r
+      d' <- extendTo len d
+      swap <- odd . B.head <$> getRandomBytes 1
+      pure $ Right $ if swap then SealedVaults d' r' else SealedVaults r' d'
+
+-- | Re-seals, with new content, whichever vault the session key opens, and extends both
+-- vaults to one length. Vaults only grow, and both grow together.
+resealVault :: VaultKey -> ByteString -> SealedVaults -> IO (Either DuressError SealedVaults)
+resealVault key content vaults@SealedVaults {vaultA, vaultB} = case vaultSlot key vaults of
+  Nothing -> pure $ Left DEVaultKeyMismatch
+  Just useA ->
+    sealVault key content >>= \case
+      Left e -> pure $ Left e
+      Right new -> do
+        let other = if useA then vaultB else vaultA
+            len = max (B.length new) (B.length other)
+        new' <- extendTo len new
+        other' <- extendTo len other
+        pure $ Right $ if useA then SealedVaults new' other' else SealedVaults other' new'
+
+sealVault :: VaultKey -> ByteString -> IO (Either DuressError ByteString)
+sealVault (VaultKey k) plain = do
+  nonce <- getRandomBytes nonceLen
+  pure $ (nonce <>) <$> aeadSeal k nonce vaultAD (pad (bucketSize $ 4 + B.length plain) plain)
+
+-- | Random filler after the ciphertext hides how much of a vault is in use.
+extendTo :: Int -> ByteString -> IO ByteString
+extendTo len blob
+  | B.length blob >= len = pure blob
+  | otherwise = (blob <>) <$> getRandomBytes (len - B.length blob)
 
 -- | The owner's device does not know which vault a returned key opens; it shows whichever opens.
 openVault :: VaultKey -> SealedVaults -> Maybe ByteString
-openVault (VaultKey k) SealedVaults {vaultA, vaultB} = case tryOpen vaultA of
+openVault key SealedVaults {vaultA, vaultB} = case openBlob key vaultA of
   Just p -> Just p
-  Nothing -> tryOpen vaultB
+  Nothing -> openBlob key vaultB
+
+vaultSlot :: VaultKey -> SealedVaults -> Maybe Bool
+vaultSlot key SealedVaults {vaultA, vaultB}
+  | isJust (openBlob key vaultA) = Just True
+  | isJust (openBlob key vaultB) = Just False
+  | otherwise = Nothing
+
+-- | The ciphertext length is one of the size buckets; each is tried, smallest first.
+openBlob :: VaultKey -> ByteString -> Maybe ByteString
+openBlob (VaultKey k) blob = firstJust $ map tryLen $ takeWhile fits $ iterate (* 2) 4096
   where
-    tryOpen blob =
-      let (nonce, ct) = B.splitAt nonceLen blob
-       in either (const Nothing) (>>= unpad) $ aeadOpen k nonce vaultAD ct
+    (nonce, rest) = B.splitAt nonceLen blob
+    fits n = n + tagLen <= B.length rest
+    tryLen n = either (const Nothing) (>>= unpad) $ aeadOpen k nonce vaultAD (B.take (n + tagLen) rest)
+    firstJust = foldr (\x acc -> maybe acc Just x) Nothing
 
 bucketSize :: Int -> Int
 bucketSize n = until (>= n) (* 2) 4096
