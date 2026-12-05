@@ -29,6 +29,7 @@ module Simplex.Chat.Store.Duress
 where
 
 import Control.Monad (forM_)
+import Crypto.Random (getRandomBytes)
 import qualified Data.Aeson as J
 import qualified Data.Aeson.TH as JQ
 import Data.ByteArray (ScrubbedBytes)
@@ -39,11 +40,10 @@ import qualified Data.ByteString.Lazy as LB
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Time.Clock (UTCTime, getCurrentTime)
-import Crypto.Random (getRandomBytes)
-import Simplex.Chat.Duress.Decoy (DecoyLine (..))
-import Simplex.Chat.Messages (CIStatus (..), MsgDirectionI, SndCIStatusProgress (..))
-import Simplex.Chat.Messages.CIContent (CIContent (..), dbJsonCIContent, toCIContentTag)
 import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), resealVault, vaultKeyBytes, vaultKeyFromBytes)
+import Simplex.Chat.Duress.Decoy (DecoyLine (..))
+import Simplex.Chat.Messages (CIStatus (..), SndCIStatusProgress (..))
+import Simplex.Chat.Messages.CIContent (CIContent (..), MsgDirectionI, dbJsonCIContent, toCIContentTag)
 import Simplex.Chat.Protocol (DuressSetup, MsgContent (..), MsgContentTag (..))
 import Simplex.Chat.Store.Messages (deleteContactCIs)
 import Simplex.Chat.Store.Shared (insertedRowId)
