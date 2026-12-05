@@ -101,7 +101,8 @@ testDuressHistory =
     realHistory <- getChat alice
     lockChat alice
     getChat alice `shouldReturn` [(1, "chat banner")]
-    -- duress: the decoy vault opens, with generated small talk and none of the real messages
+    -- duress: the decoy vault opens, with none of the real messages; the contact is minutes old,
+    -- so its generated small talk, which stays within the chat's lifetime, is short or empty
     alice #> "@bob blue whale bay"
     bob <## "alice: duress"
     bob <# "alice> blue whale bay"
@@ -109,7 +110,6 @@ testDuressHistory =
     decoy <- getChat alice
     take 1 decoy `shouldBe` [(1, "chat banner")]
     last decoy `shouldBe` (1, "blue whale bay")
-    length decoy >= 14 `shouldBe` True
     any (`elem` decoy) [(1, "the real plan"), (0, "noted")] `shouldBe` False
     alice #> "@bob just small talk"
     bob <# "alice> just small talk"

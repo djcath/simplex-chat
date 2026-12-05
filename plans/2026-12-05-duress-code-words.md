@@ -70,7 +70,8 @@ shows the contact a private alert cue.
   own writing style per side; a line is never repeated within a chat; replies
   agree with their opener (time, dish, errand). There are about as many lines as
   the chat's messages so far (12 to 300), in exchanges placed on the days and at
-  the times the chat is active, over at least the last two weeks. Each item is
+  the times the chat is active, never before the contact was made (a decoy older
+  than the contact would give itself away; a new contact gets little or none). Each item is
   stored as a delivered or read text message with a fresh shared message ID.
   Limits: the grammar ships with the app, so someone who knows the app can learn
   to recognise its lines; short replies ("yeah", "ok") are common to many chats,

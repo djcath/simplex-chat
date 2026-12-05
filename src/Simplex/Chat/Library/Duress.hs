@@ -27,7 +27,7 @@ import Crypto.Random (getRandomBytes)
 import Data.ByteString (ByteString)
 import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
-import Data.Time.Clock (addUTCTime, getCurrentTime)
+import Data.Time.Clock (getCurrentTime)
 import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Duress.Decoy (decoySeedLen, generateDecoy)
 import Simplex.Chat.Controller
@@ -94,13 +94,14 @@ createOwnVaults_ replace user ct =
     _ -> pure ()
 
 -- | Generated small talk shaped like the chat so far: about as many lines (12 to 300), at the times
--- of day the chat is active, over at least the last two weeks. The seed is used once and not kept.
+-- of day the chat is active, within the chat's lifetime (a decoy older than the contact would give
+-- itself away, and a new contact gets little or none). The seed is used once and not kept.
 decoyFor :: User -> Contact -> CM ByteString
-decoyFor user ct = do
+decoyFor user ct@Contact {createdAt} = do
   times <- withStore' $ \db -> getMsgItemTimes db user ct
   now <- liftIO getCurrentTime
   seed <- liftIO $ getRandomBytes decoySeedLen
-  let since = minimum $ addUTCTime (-14 * 86400) now : times
+  let since = minimum $ createdAt : times
       count = max 12 $ min 300 $ length times
   liftIO $ decoyHistory $ generateDecoy seed times since now count
 
