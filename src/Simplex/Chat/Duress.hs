@@ -40,6 +40,8 @@ module Simplex.Chat.Duress
     sealVaults,
     resealVault,
     openVault,
+    sealDecoyCopy,
+    openDecoyCopy,
     checkPhrase,
     answerUnlock,
     normalizeWords,
@@ -242,9 +244,10 @@ unwrapVaultKeys DuressKeyPair {duressPublicKey, duressSecretKey} (WrappedVaultKe
 wrapKey :: X25519.DhSecret -> ByteString -> ByteString -> ScrubbedBytes
 wrapKey shared ephPub peerPub = HKDF.expand (HKDF.extract (ephPub <> peerPub) shared :: HKDF.PRK SHA256) ("veil duress wrap v1" :: ByteString) 32
 
-wrapAD, vaultAD :: ByteString
+wrapAD, vaultAD, decoyCopyAD :: ByteString
 wrapAD = "veil.duress.wrap.v1"
 vaultAD = "veil.duress.vault.v1"
+decoyCopyAD = "veil.duress.decoy.v1"
 
 -- | Seals the initial real and decoy history, both extended to one length, in random order.
 sealVaults :: VaultKeys -> ByteString -> ByteString -> IO (Either DuressError SealedVaults)
@@ -291,6 +294,18 @@ openVault :: VaultKey -> SealedVaults -> Maybe ByteString
 openVault key SealedVaults {vaultA, vaultB} = case openBlob key vaultA of
   Just p -> Just p
   Nothing -> openBlob key vaultB
+
+-- | The decoy, sealed for the contact under the decoy key: the contact's device can open it only
+-- after unwrapping that key to answer a duress unlock, so at any other time it learns nothing.
+sealDecoyCopy :: VaultKey -> ByteString -> IO (Either DuressError ByteString)
+sealDecoyCopy (VaultKey k) plain = do
+  nonce <- getRandomBytes nonceLen
+  pure $ (nonce <>) <$> aeadSeal k nonce decoyCopyAD plain
+
+openDecoyCopy :: VaultKey -> ByteString -> Maybe ByteString
+openDecoyCopy (VaultKey k) blob =
+  let (nonce, ct) = B.splitAt nonceLen blob
+   in either (const Nothing) id $ aeadOpen k nonce decoyCopyAD ct
 
 vaultSlot :: VaultKey -> SealedVaults -> Maybe Bool
 vaultSlot key SealedVaults {vaultA, vaultB}

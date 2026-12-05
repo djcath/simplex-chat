@@ -535,6 +535,7 @@ data ChatMsgEvent (e :: MsgEncoding) where
   XDuressUnlock :: B64UrlByteString -> ChatMsgEvent 'Json
   XDuressKey :: B64UrlByteString -> ChatMsgEvent 'Json
   XDuressCheck :: ChatMsgEvent 'Json
+  XDuressDecoy :: B64UrlByteString -> ChatMsgEvent 'Json
   XCallInv :: CallId -> CallInvitation -> ChatMsgEvent 'Json
   XCallOffer :: CallId -> CallOffer -> ChatMsgEvent 'Json
   XCallAnswer :: CallId -> CallAnswer -> ChatMsgEvent 'Json
@@ -1238,6 +1239,7 @@ data CMEventTag (e :: MsgEncoding) where
   XDuressUnlock_ :: CMEventTag 'Json
   XDuressKey_ :: CMEventTag 'Json
   XDuressCheck_ :: CMEventTag 'Json
+  XDuressDecoy_ :: CMEventTag 'Json
   XCallInv_ :: CMEventTag 'Json
   XCallOffer_ :: CMEventTag 'Json
   XCallAnswer_ :: CMEventTag 'Json
@@ -1305,6 +1307,7 @@ instance MsgEncodingI e => StrEncoding (CMEventTag e) where
     XDuressUnlock_ -> "x.duress.unlock"
     XDuressKey_ -> "x.duress.key"
     XDuressCheck_ -> "x.duress.check"
+    XDuressDecoy_ -> "x.duress.decoy"
     XCallInv_ -> "x.call.inv"
     XCallOffer_ -> "x.call.offer"
     XCallAnswer_ -> "x.call.answer"
@@ -1373,6 +1376,7 @@ instance StrEncoding ACMEventTag where
         "x.duress.unlock" -> XDuressUnlock_
         "x.duress.key" -> XDuressKey_
         "x.duress.check" -> XDuressCheck_
+        "x.duress.decoy" -> XDuressDecoy_
         "x.call.inv" -> XCallInv_
         "x.call.offer" -> XCallOffer_
         "x.call.answer" -> XCallAnswer_
@@ -1437,6 +1441,7 @@ toCMEventTag msg = case msg of
   XDuressUnlock _ -> XDuressUnlock_
   XDuressKey _ -> XDuressKey_
   XDuressCheck -> XDuressCheck_
+  XDuressDecoy _ -> XDuressDecoy_
   XCallInv _ _ -> XCallInv_
   XCallOffer _ _ -> XCallOffer_
   XCallAnswer _ _ -> XCallAnswer_
@@ -1637,6 +1642,7 @@ appJsonToCM fwdDepth AppMessageJson {v, msgId, event, params} = do
       XDuressUnlock_ -> XDuressUnlock <$> p "wrappedKeys"
       XDuressKey_ -> XDuressKey <$> p "vaultKey"
       XDuressCheck_ -> pure XDuressCheck
+      XDuressDecoy_ -> XDuressDecoy <$> p "decoy"
       XCallInv_ -> XCallInv <$> p "callId" <*> p "invitation"
       XCallOffer_ -> XCallOffer <$> p "callId" <*> p "offer"
       XCallAnswer_ -> XCallAnswer <$> p "callId" <*> p "answer"
@@ -1715,6 +1721,7 @@ chatToAppMessage chatMsg@ChatMessage {chatVRange, msgId, chatMsgEvent} = case en
       XDuressUnlock wrappedKeys -> o ["wrappedKeys" .= wrappedKeys]
       XDuressKey vaultKey -> o ["vaultKey" .= vaultKey]
       XDuressCheck -> JM.empty
+      XDuressDecoy decoy -> o ["decoy" .= decoy]
       XCallInv callId inv -> o ["callId" .= callId, "invitation" .= inv]
       XCallOffer callId offer -> o ["callId" .= callId, "offer" .= offer]
       XCallAnswer callId answer -> o ["callId" .= callId, "answer" .= answer]

@@ -55,6 +55,7 @@ import Numeric.Natural
 import qualified Paths_simplex_chat as SC
 import Simplex.Chat.AppSettings
 import Simplex.Chat.Call
+import Simplex.Chat.Duress.Decoy (DecoyLine)
 import Simplex.Chat.Delivery
 import Simplex.Chat.Messages
 import Simplex.Chat.Messages.CIContent
@@ -551,6 +552,7 @@ data ChatCommand
   | APIBurnDuressKey ContactId
   | APIClearDuressAlert ContactId
   | APIAcceptDuressSetup ContactId
+  | APIGetDuressDecoy ContactId
   | SetShowMessages ChatName MsgFilter
   | SetSendReceipts ChatName (Maybe Bool)
   | SetShowMemberMessages GroupName ContactName Bool
@@ -874,6 +876,7 @@ data ChatResponse
   | CRGroupChatItemsDeleted {user :: User, groupInfo :: GroupInfo, chatItemIDs :: [ChatItemId], byUser :: Bool, member_ :: Maybe GroupMember}
   | CRBroadcastSent {user :: User, msgContent :: MsgContent, successes :: Int, failures :: Int, timestamp :: UTCTime}
   | CRCmdOk {user_ :: Maybe User}
+  | CRContactDuressDecoy {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
   | CRChatHelp {helpSection :: HelpSection}
   | CRWelcome {user :: User}
   | CRGroupCreated {user :: User, groupInfo :: GroupInfo}
@@ -1016,7 +1019,7 @@ data ChatEvent
   | CEvtContactDeletedByContact {user :: User, contact :: Contact}
   | CEvtContactDuressSetup {user :: User, contact :: Contact}
   | CEvtContactDuressChanged {user :: User, contact :: Contact}
-  | CEvtContactDuressAlert {user :: User, contact :: Contact}
+  | CEvtContactDuressAlert {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
   | CEvtDuressChatUnlocked {user :: User, contact :: Contact}
   | CEvtDuressChatLocked {user :: User, contact :: Contact}
   | CEvtReceivedContactRequest {user :: User, contactRequest :: UserContactRequest, chat_ :: Maybe AChat}

@@ -85,7 +85,7 @@ import Simplex.Chat.ProfileGenerator (generateRandomProfile)
 import Simplex.Chat.Protocol
 import Simplex.Chat.Remote
 import Simplex.Chat.Remote.Types
-import Simplex.Chat.Library.Duress (acceptDuressSetup, lockDuressChat, sendDuressUnlockIfLocked, setDuressPhrases)
+import Simplex.Chat.Library.Duress (acceptDuressSetup, getDuressDecoy, lockDuressChat, sendDuressUnlockIfLocked, setDuressPhrases)
 import Simplex.Chat.Library.Internal
 import Simplex.Chat.Stats
 import Simplex.Chat.Store
@@ -2191,6 +2191,9 @@ processChatCommand cxt nm = \case
     ct <- withFastStore $ \db -> getContact db cxt user contactId
     acceptDuressSetup user ct
     ok user
+  APIGetDuressDecoy contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    CRContactDuressDecoy user ct <$> getDuressDecoy user ct
   SetShowMessages cName ntfOn -> updateChatSettings cName (\cs -> cs {enableNtfs = ntfOn})
   SetSendReceipts cName rcptsOn_ -> updateChatSettings cName (\cs -> cs {sendRcpts = rcptsOn_})
   SetShowMemberMessages gName mName showMessages -> withUser $ \user -> do
@@ -7126,6 +7129,7 @@ chatCommandP =
       "/_duress burn @" *> (APIBurnDuressKey <$> A.decimal),
       "/_duress clear @" *> (APIClearDuressAlert <$> A.decimal),
       "/_duress accept @" *> (APIAcceptDuressSetup <$> A.decimal),
+      "/_duress decoy @" *> (APIGetDuressDecoy <$> A.decimal),
       "/code " *> char_ '@' *> (GetContactCode <$> displayNameP),
       "/code #" *> (GetGroupMemberCode <$> displayNameP <* A.space <* char_ '@' <*> displayNameP),
       "/verify " *> char_ '@' *> (VerifyContact <$> displayNameP <*> optional (A.space *> verifyCodeP)),

@@ -1,5 +1,6 @@
 {-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE TupleSections #-}
 
 -- | Decoy history for the duress vault: everyday small talk, generated on the device from a random
@@ -12,6 +13,7 @@ module Simplex.Chat.Duress.Decoy
     decoySeedLen,
     generateDecoy,
     placeDecoyLines,
+    mirrorDecoy,
   )
 where
 
@@ -27,7 +29,9 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Aeson.TH as JQ
 import Data.Time.Clock (NominalDiffTime, UTCTime, addUTCTime, diffUTCTime)
+import Simplex.Messaging.Parsers (defaultJSON)
 
 data DecoyLine = DecoyLine
   { decoySent :: Bool,
@@ -35,6 +39,12 @@ data DecoyLine = DecoyLine
     decoyTs :: UTCTime
   }
   deriving (Eq, Show)
+
+$(JQ.deriveJSON defaultJSON ''DecoyLine)
+
+-- | The same lines as the other side of the chat sees them.
+mirrorDecoy :: [DecoyLine] -> [DecoyLine]
+mirrorDecoy = map $ \l@DecoyLine {decoySent} -> l {decoySent = not decoySent}
 
 type R = MonadPseudoRandom ChaChaDRG
 

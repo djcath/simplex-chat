@@ -79,6 +79,19 @@ duressTests = do
       length (nub $ map key ls) `shouldBe` length ls
       all (\t -> any (\r -> abs (realToFrac (t `diffTime` r) :: Double) < 24 * 3600) realTimes) ts `shouldBe` True
       any decoySent ls && not (all decoySent ls) `shouldBe` True
+    it "is mirrored for the contact" $ do
+      now <- getCurrentTime
+      let ls = generateDecoy (B.replicate decoySeedLen 5) [] (addUTCTime (-7 * 86400) now) now 20
+      map decoySent (mirrorDecoy ls) `shouldBe` map (not . decoySent) ls
+      map decoyText (mirrorDecoy ls) `shouldBe` map decoyText ls
+    it "is shared sealed under the decoy key, which only the duress answer returns" $ do
+      (kp, record, keys, wrapped) <- lockedChat
+      Right copy <- sealDecoyCopy (decoyKey keys) "decoy lines"
+      openDecoyCopy (realKey keys) copy `shouldBe` Nothing
+      Right UnlockAnswer {returnedKey} <- pure $ answerUnlock kp record wrapped "blue whale bay"
+      openDecoyCopy returnedKey copy `shouldBe` Just "decoy lines"
+      Right UnlockAnswer {returnedKey = clearKey} <- pure $ answerUnlock kp record wrapped "silver canoe"
+      openDecoyCopy clearKey copy `shouldBe` Nothing
     it "is empty for a seed of the wrong length" $ do
       now <- getCurrentTime
       generateDecoy "short" [] now now 10 `shouldBe` []

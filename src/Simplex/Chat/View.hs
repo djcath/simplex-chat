@@ -39,6 +39,7 @@ import qualified Data.Version as V
 import qualified Network.HTTP.Types as Q
 import Numeric (showFFloat)
 import Simplex.Chat.Call
+import Simplex.Chat.Duress.Decoy (DecoyLine (..))
 import Simplex.Chat.Controller
 import Simplex.Chat.Help
 import Simplex.Chat.Library.Commands (maxImageSize, storeServiceErrorText)
@@ -172,6 +173,7 @@ chatResponseToView hu cfg@ChatConfig {logLevel, showReactions, showFullLinks, te
   CRReactionMembers u memberReactions -> ttyUser u $ viewReactionMembers memberReactions
   CRBroadcastSent u mc s f t -> ttyUser u $ viewSentBroadcast mc s f ts tz t
   CRCmdOk u_ -> ttyUser' u_ ["ok"]
+  CRContactDuressDecoy u _ ls -> ttyUser u [plain $ show [(if decoySent then 1 else 0 :: Int, T.unpack decoyText) | DecoyLine {decoySent, decoyText} <- ls]]
   CRChatHelp section -> case section of
     HSMain -> chatHelpInfo
     HSFiles -> filesHelpInfo
@@ -464,7 +466,7 @@ chatEventToView hu ChatConfig {logLevel, showReactions, showReceipts, testView} 
   CEvtContactDeletedByContact u c -> ttyUser u [ttyFullContact c <> " deleted contact with you"]
   CEvtContactDuressSetup u c -> ttyUser u [ttyContact' c <> ": duress phrases received"]
   CEvtContactDuressChanged u c -> ttyUser u [ttyContact' c <> ": new duress phrases, accept them in person"]
-  CEvtContactDuressAlert u c -> ttyUser u [ttyContact' c <> ": duress"]
+  CEvtContactDuressAlert u c _ -> ttyUser u [ttyContact' c <> ": duress"]
   CEvtDuressChatUnlocked u c -> ttyUser u [ttyContact' c <> ": chat unlocked"]
   CEvtDuressChatLocked u c -> ttyUser u [ttyContact' c <> ": chat locked"]
   CEvtAcceptingContactRequest u c -> ttyUser u $ viewAcceptingContactRequest c

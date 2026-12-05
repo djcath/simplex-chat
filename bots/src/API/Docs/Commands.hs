@@ -405,6 +405,7 @@ undocumentedCommands =
     "APIGetChatTags",
     "APIGetConnNtfMessages",
     "APIGetContactCode",
+    "APIGetDuressDecoy",
     "APIGetGroupMemberCode",
     "APIGetNtfConns",
     "APIGetNtfToken",

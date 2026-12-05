@@ -51,7 +51,7 @@ import Simplex.Chat.Call
 import Simplex.Chat.Controller
 import Simplex.Chat.Delivery
 import Simplex.Chat.Files (getChatTempDirectory, safeFileNameStr)
-import Simplex.Chat.Library.Duress (answerDuressUnlock, lockDuressChat, receiveDuressKey, receiveDuressSetup, receiveDuressUnlock)
+import Simplex.Chat.Library.Duress (answerDuressUnlock, lockDuressChat, receiveDuressDecoy, receiveDuressKey, receiveDuressSetup, receiveDuressUnlock)
 import Simplex.Chat.Library.Internal
 import Simplex.Chat.Markdown (ParsedMarkdown (..))
 import Simplex.Chat.Web (channelContentChanged, channelProfileUpdated, channelRemoved)
@@ -613,6 +613,7 @@ processAgentMessageConn cxt user@User {userId} entity gks_ corrId agentConnId ag
                 XDuressUnlock wrappedKeys -> receiveDuressUnlock user ct'' wrappedKeys
                 XDuressKey vaultKey -> receiveDuressKey user ct'' vaultKey
                 XDuressCheck -> lockDuressChat user ct''
+                XDuressDecoy decoy -> receiveDuressDecoy user ct'' decoy
                 XCallInv callId invitation -> xCallInv ct'' callId invitation msg msgMeta
                 XCallOffer callId offer -> xCallOffer ct'' callId offer msg
                 XCallAnswer callId answer -> xCallAnswer ct'' callId answer msg

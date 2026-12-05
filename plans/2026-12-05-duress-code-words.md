@@ -45,6 +45,7 @@ shows the contact a private alert cue.
 | `x.duress.unlock` | `wrappedKeys` | owner, before the first message of a session |
 | `x.duress.key` | `vaultKey` | contact, on the first message after the unlock |
 | `x.duress.check` | none | either party, to force a relock |
+| `x.duress.decoy` | `decoy`: the decoy sealed under the decoy key | owner, when the vaults are made |
 
 - Commands (undocumented in the bot API):
 
@@ -55,6 +56,8 @@ shows the contact a private alert cue.
 | `/_duress check @<contactId>` | asks the contact's device to relock |
 | `/_duress burn @<contactId>` | deletes this user's duress key: the contact's vaults can never open again |
 | `/_duress clear @<contactId>` | clears the duress alert for a contact |
+| `/_duress accept @<contactId>` | applies the contact's changed phrases, after checking in person |
+| `/_duress decoy @<contactId>` | the contact's decoy as this side sees it, while they are under duress |
 
 - History storage: on lock, in one transaction, the contact's chat items (all but
   the chat banner) are written to the vault the session opened, as their stored
@@ -78,6 +81,13 @@ shows the contact a private alert cue.
   as in real ones; and the decoy does not grow after setup, while the real
   history does (vault sizes stay equal, but a long friendship with a short decoy
   can look odd).
+- Contact's side under duress: when the vaults are made, the contact gets the
+  decoy (compressed, oldest lines dropped to fit one message) sealed under the
+  decoy key, in `x.duress.decoy`. Their device cannot open it until it unwraps
+  that key to answer a duress unlock; then it shows its owner the decoy as their
+  side of the chat sees it, with the alert, and keeps it until the alert is
+  cleared (`/_duress decoy @<contactId>`). The contact's own real history is not
+  hidden: their device is not the one under duress.
 - Events: `contactDuressSetup`, `contactDuressAlert` (contact's device only),
   `duressChatUnlocked` and `duressChatLocked` (owner's device, the same for every
   outcome). Chat scenario tests: `/SimpleX chat client/duress tests/`.
@@ -87,9 +97,7 @@ shows the contact a private alert cue.
 1. Decoy from an on-device language model, where the platform has one (lines
    passed by the app at setup), and a decoy that keeps growing after setup, for
    example segments sealed to the contact's key during real sessions.
-2. Contact's side in pretend mode: on an alert, the contact's app shows its own
-   decoy history of that chat, so both sides refer to the same past.
-3. Apps: setup screen (in person, after verification, with local file encryption
+2. Apps: setup screen (in person, after verification, with local file encryption
    on), session lock on background, screen off, idle timeout and panic gesture,
    covert mode, alert cue.
-4. Tamarin model of setup, lock and unlock; external audit before release.
+3. Tamarin model of setup, lock and unlock; external audit before release.

@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 module ChatTests.Duress where
@@ -5,7 +6,14 @@ module ChatTests.Duress where
 import ChatClient
 import ChatTests.DBUtils
 import ChatTests.Utils
+import Data.Time.Clock (addUTCTime, getCurrentTime)
+import qualified Simplex.Messaging.Agent.Store.DB as DB
 import Test.Hspec hiding (it)
+#if defined(dbPostgres)
+import Database.PostgreSQL.Simple (Only (..))
+#else
+import Database.SQLite.Simple (Only (..))
+#endif
 
 chatDuressTests :: SpecWith TestParams
 chatDuressTests = do
@@ -15,6 +23,7 @@ chatDuressTests = do
   it "phrases need a verified contact" testDuressNeedsVerification
   it "changed phrases apply only after the contact accepts them" testDuressChangedPhrases
   it "history leaves the database on lock and only the clear phrase brings it back" testDuressHistory
+  it "contact sees the decoy the user's screen shows, only after a duress unlock" testDuressContactSeesDecoy
 
 testDuressUnlock :: HasCallStack => TestParams -> IO ()
 testDuressUnlock =
@@ -132,9 +141,48 @@ testDuressHistory =
       cc ##> "/_get chat @2 count=100"
       chat <$> getTermLine cc
 
+testDuressContactSeesDecoy :: HasCallStack => TestParams -> IO ()
+testDuressContactSeesDecoy =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    -- a contact of three weeks, so that the decoy, which stays within the chat's lifetime, has lines
+    connectUsers alice bob
+    threeWeeksAgo <- addUTCTime (-21 * 86400) <$> getCurrentTime
+    withCCTransaction alice $ \db -> DB.execute db "UPDATE contacts SET created_at = ? WHERE contact_id = 2" (Only threeWeeksAgo)
+    setupDuress_ alice bob
+    getDecoy bob `shouldReturn` []
+    lockChat alice
+    alice #> "@bob silver canoe"
+    bob <# "alice> silver canoe"
+    alice <## "bob: chat unlocked"
+    getDecoy bob `shouldReturn` []
+    lockChat alice
+    alice #> "@bob blue whale bay"
+    bob <## "alice: duress"
+    bob <# "alice> blue whale bay"
+    alice <## "bob: chat unlocked"
+    aliceScreen <- getChat alice
+    bobDecoy <- getDecoy bob
+    length bobDecoy >= 12 `shouldBe` True
+    -- bob's lines are alice's decoy, mirrored: what alice sent, bob received
+    map (\(d, t) -> (1 - d, t)) bobDecoy `shouldBe` filter (`notElem` [(1, "chat banner"), (1, "blue whale bay")]) aliceScreen
+    bob ##> "/_duress clear @2"
+    bob <## "ok"
+    getDecoy bob `shouldReturn` []
+  where
+    getDecoy :: HasCallStack => TestCC -> IO [(Int, String)]
+    getDecoy cc = do
+      cc ##> "/_duress decoy @2"
+      read <$> getTermLine cc
+    getChat :: HasCallStack => TestCC -> IO [(Int, String)]
+    getChat cc = do
+      cc ##> "/_get chat @2 count=100"
+      chat <$> getTermLine cc
+
 setupDuress :: HasCallStack => TestCC -> TestCC -> IO ()
-setupDuress alice bob = do
-  connectUsers alice bob
+setupDuress alice bob = connectUsers alice bob >> setupDuress_ alice bob
+
+setupDuress_ :: HasCallStack => TestCC -> TestCC -> IO ()
+setupDuress_ alice bob = do
   verifyContact alice "bob" bob "alice"
   alice ##> setPhrasesCmd
   alice <## "ok"

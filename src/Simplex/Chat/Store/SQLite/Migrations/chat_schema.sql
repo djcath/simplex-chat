@@ -1042,6 +1042,8 @@ CREATE TABLE contact_duress(
   peer_setup TEXT,
   peer_setup_pending TEXT,
   peer_pending_unlock BLOB,
+  peer_decoy BLOB,
+  peer_decoy_open TEXT,
   peer_alert INTEGER NOT NULL DEFAULT 0,
   wrapped_vault_keys BLOB,
   vault_a BLOB,

@@ -8,6 +8,8 @@ import Database.SQLite.Simple.QQ (sql)
 -- | own_* is this user's duress key pair, to which the contact wraps their vault keys;
 -- peer_setup is the contact's phrase record (JSON), checked when they unlock their chat;
 -- a later setup waits in peer_setup_pending until this user accepts it in person.
+-- peer_decoy is the contact's decoy, sealed under their decoy key; peer_decoy_open is that decoy,
+-- opened when they unlock under duress, kept until this user clears the alert.
 -- wrapped_vault_keys and vault_a/vault_b are this user's own vaults; session_key is set only
 -- while this user's chat is unlocked, and unlock_sent while an unlock awaits the contact's key.
 m20261205_contact_duress :: Query
@@ -23,6 +25,8 @@ CREATE TABLE contact_duress(
   peer_setup TEXT,
   peer_setup_pending TEXT,
   peer_pending_unlock BLOB,
+  peer_decoy BLOB,
+  peer_decoy_open TEXT,
   peer_alert INTEGER NOT NULL DEFAULT 0,
   wrapped_vault_keys BLOB,
   vault_a BLOB,

@@ -520,6 +520,9 @@ decodeChatMessageTest = describe "Chat message encoding/decoding" $ do
   it "x.duress.check" $
     "{\"v\":\"9\",\"event\":\"x.duress.check\",\"params\":{}}"
       #==# XDuressCheck
+  it "x.duress.decoy" $
+    "{\"v\":\"9\",\"event\":\"x.duress.decoy\",\"params\":{\"decoy\":\"AQIDBA==\"}}"
+      #==# XDuressDecoy (B64UrlByteString "\1\2\3\4")
   it "x.ok" $
     "{\"v\":\"9\",\"event\":\"x.ok\",\"params\":{}}"
       ==# XOk

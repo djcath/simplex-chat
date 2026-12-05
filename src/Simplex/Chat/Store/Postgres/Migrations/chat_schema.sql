@@ -702,6 +702,8 @@ CREATE TABLE test_chat_schema.contact_duress (
     peer_setup text,
     peer_setup_pending text,
     peer_pending_unlock bytea,
+    peer_decoy bytea,
+    peer_decoy_open text,
     peer_alert smallint DEFAULT 0 NOT NULL,
     wrapped_vault_keys bytea,
     vault_a bytea,

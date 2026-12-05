@@ -19,6 +19,8 @@ module Simplex.Chat.Store.Duress
     setUnlockSent,
     setPeerPendingUnlock,
     setPeerUnlockAnswered,
+    setPeerDecoy,
+    setPeerDecoyOpen,
     clearPeerAlert,
     burnPeerDuress,
     lockOwnHistory,
@@ -72,6 +74,8 @@ data ContactDuress = ContactDuress
     peerSetupPending :: Maybe DuressSetup,
     peerPendingUnlock :: Maybe WrappedVaultKeys,
     peerAlert :: Bool,
+    peerDecoy :: Maybe ByteString,
+    peerDecoyOpen :: Maybe [DecoyLine],
     ownVaults :: Maybe OwnVaults,
     sessionKey :: Maybe VaultKey,
     unlockSent :: Bool
@@ -126,14 +130,14 @@ getContactDuress db User {userId} Contact {contactId} =
       db
       [sql|
         SELECT own_public_key, own_private_key, peer_public_key, peer_setup, peer_setup_pending, peer_pending_unlock,
-          peer_alert, wrapped_vault_keys, vault_a, vault_b, session_key, unlock_sent
+          peer_alert, peer_decoy, peer_decoy_open, wrapped_vault_keys, vault_a, vault_b, session_key, unlock_sent
         FROM contact_duress
         WHERE user_id = ? AND contact_id = ?
       |]
       (userId, contactId)
   where
-    toContactDuress :: (Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe (Binary ByteString)) :. (BoolInt, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), BoolInt) -> ContactDuress
-    toContactDuress ((ownPub, ownPriv, peerPub, setup_, setupPending_, pending) :. (BI peerAlert, wrapped, vaultA, vaultB, sessKey, BI unlockSent)) =
+    toContactDuress :: (Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe (Binary ByteString)) :. (BoolInt, Maybe (Binary ByteString), Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), BoolInt) -> ContactDuress
+    toContactDuress ((ownPub, ownPriv, peerPub, setup_, setupPending_, pending) :. (BI peerAlert, decoy_, decoyOpen_, wrapped, vaultA, vaultB, sessKey, BI unlockSent)) =
       ContactDuress
         { ownKeys = DuressKeyPair <$> bin ownPub <*> (BA.convert <$> bin ownPriv :: Maybe ScrubbedBytes),
           peerPublicKey = bin peerPub,
@@ -141,6 +145,8 @@ getContactDuress db User {userId} Contact {contactId} =
           peerSetupPending = decodeJSON =<< setupPending_,
           peerPendingUnlock = WrappedVaultKeys <$> bin pending,
           peerAlert,
+          peerDecoy = bin decoy_,
+          peerDecoyOpen = decodeJSON =<< decoyOpen_,
           ownVaults = OwnVaults <$> (WrappedVaultKeys <$> bin wrapped) <*> (SealedVaults <$> bin vaultA <*> bin vaultB),
           sessionKey = vaultKeyFromBytes =<< bin sessKey,
           unlockSent
@@ -197,13 +203,20 @@ setPeerUnlockAnswered :: DB.Connection -> User -> Contact -> DuressSetup -> Bool
 setPeerUnlockAnswered db user ct setup alert =
   updateContactDuress db user ct "peer_pending_unlock = NULL, peer_setup = ?, peer_alert = ?" (encodeJSON setup, BI alert)
 
+setPeerDecoy :: DB.Connection -> User -> Contact -> ByteString -> IO ()
+setPeerDecoy db user ct decoy = updateContactDuress db user ct "peer_decoy = ?" (Only $ Binary decoy)
+
+-- | The contact's decoy as this user's side of the chat shows it, while they are under duress.
+setPeerDecoyOpen :: DB.Connection -> User -> Contact -> [DecoyLine] -> IO ()
+setPeerDecoyOpen db user ct ls = updateContactDuress db user ct "peer_decoy_open = ?" (Only $ encodeJSON ls)
+
 clearPeerAlert :: DB.Connection -> User -> Contact -> IO ()
-clearPeerAlert db user ct = updateContactDuress db user ct "peer_alert = ?" (Only $ BI False)
+clearPeerAlert db user ct = updateContactDuress db user ct "peer_alert = ?, peer_decoy_open = NULL" (Only $ BI False)
 
 -- | Deleting the private key destroys both of the contact's vaults for good: nothing can unwrap their keys.
 burnPeerDuress :: DB.Connection -> User -> Contact -> IO ()
 burnPeerDuress db user ct =
-  updateContactDuress db user ct "own_public_key = NULL, own_private_key = NULL, peer_setup = NULL, peer_setup_pending = NULL, peer_pending_unlock = NULL, peer_alert = ?" (Only $ BI False)
+  updateContactDuress db user ct "own_public_key = NULL, own_private_key = NULL, peer_setup = NULL, peer_setup_pending = NULL, peer_pending_unlock = NULL, peer_decoy = NULL, peer_decoy_open = NULL, peer_alert = ?" (Only $ BI False)
 
 -- | Ends a session in one transaction: the chat's items go into the vault the session key opens,
 -- then leave the database. A message received meanwhile cannot be deleted without being kept.
