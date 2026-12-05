@@ -1032,6 +1032,25 @@ CREATE TABLE link_notices(
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 ) STRICT;
+CREATE TABLE contact_duress(
+  contact_duress_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+  contact_id INTEGER NOT NULL REFERENCES contacts ON DELETE CASCADE,
+  own_public_key BLOB,
+  own_private_key BLOB,
+  peer_public_key BLOB,
+  peer_setup TEXT,
+  peer_setup_pending TEXT,
+  peer_pending_unlock BLOB,
+  peer_alert INTEGER NOT NULL DEFAULT 0,
+  wrapped_vault_keys BLOB,
+  vault_a BLOB,
+  vault_b BLOB,
+  session_key BLOB,
+  unlock_sent INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
 CREATE INDEX contact_profiles_index ON contact_profiles(
   display_name,
   full_name
@@ -1617,6 +1636,10 @@ CREATE INDEX idx_chat_items_groups_priority ON chat_items(
   group_scope_group_member_id,
   item_priority
 ) WHERE item_priority <> 0 AND group_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_contact_duress_contact_id ON contact_duress(
+  contact_id
+);
+CREATE INDEX idx_contact_duress_user_id ON contact_duress(user_id);
 CREATE TRIGGER on_group_members_insert_update_summary
 AFTER INSERT ON group_members
 FOR EACH ROW
@@ -1649,26 +1672,3 @@ BEGIN
         )
     WHERE group_id = NEW.group_id;
 END;
-CREATE TABLE contact_duress(
-  contact_duress_id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
-  contact_id INTEGER NOT NULL REFERENCES contacts ON DELETE CASCADE,
-  own_public_key BLOB,
-  own_private_key BLOB,
-  peer_public_key BLOB,
-  peer_setup TEXT,
-  peer_setup_pending TEXT,
-  peer_pending_unlock BLOB,
-  peer_alert INTEGER NOT NULL DEFAULT 0,
-  wrapped_vault_keys BLOB,
-  vault_a BLOB,
-  vault_b BLOB,
-  session_key BLOB,
-  unlock_sent INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-) STRICT;
-CREATE UNIQUE INDEX idx_contact_duress_contact_id ON contact_duress(
-  contact_id
-);
-CREATE INDEX idx_contact_duress_user_id ON contact_duress(user_id);
