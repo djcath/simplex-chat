@@ -502,6 +502,24 @@ decodeChatMessageTest = describe "Chat message encoding/decoding" $ do
   it "x.info.probe.ok" $
     "{\"v\":\"9\",\"event\":\"x.info.probe.ok\",\"params\":{\"probe\":\"AQIDBA==\"}}"
       #==# XInfoProbeOk (Probe "\1\2\3\4")
+  it "x.duress.setup" $
+    "{\"v\":\"9\",\"event\":\"x.duress.setup\",\"params\":{\"setup\":{\"publicKey\":\"AQIDBA==\",\"salt\":\"BQYHCA==\",\"clearPhrases\":[{\"wordCount\":2,\"phraseHash\":\"CQoLDA==\"}],\"duressPhrase\":{\"wordCount\":3,\"phraseHash\":\"AQIDBA==\"}}}}"
+      #==# XDuressSetup
+        DuressSetup
+          { publicKey = B64UrlByteString "\1\2\3\4",
+            salt = B64UrlByteString "\5\6\7\8",
+            clearPhrases = [DuressPhraseHash {wordCount = 2, phraseHash = B64UrlByteString "\9\10\11\12"}],
+            duressPhrase = DuressPhraseHash {wordCount = 3, phraseHash = B64UrlByteString "\1\2\3\4"}
+          }
+  it "x.duress.unlock" $
+    "{\"v\":\"9\",\"event\":\"x.duress.unlock\",\"params\":{\"wrappedKeys\":\"AQIDBA==\"}}"
+      #==# XDuressUnlock (B64UrlByteString "\1\2\3\4")
+  it "x.duress.key" $
+    "{\"v\":\"9\",\"event\":\"x.duress.key\",\"params\":{\"vaultKey\":\"AQIDBA==\"}}"
+      #==# XDuressKey (B64UrlByteString "\1\2\3\4")
+  it "x.duress.check" $
+    "{\"v\":\"9\",\"event\":\"x.duress.check\",\"params\":{}}"
+      #==# XDuressCheck
   it "x.ok" $
     "{\"v\":\"9\",\"event\":\"x.ok\",\"params\":{}}"
       ==# XOk

@@ -1,0 +1,86 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NamedFieldPuns #-}
+{-# LANGUAGE OverloadedStrings #-}
+
+module DuressTests where
+
+import qualified Data.ByteString as B
+import Data.Either (isLeft)
+import Data.Text (Text)
+import Simplex.Chat.Duress
+import Test.Hspec
+
+duressTests :: Spec
+duressTests = do
+  describe "phrase setup" $ do
+    it "rejects short, long and repeated phrases" $ do
+      newPhraseRecord ["hi"] "blue whale bay" `shouldReturnLeft` DEPhraseTooShort
+      newPhraseRecord ["one two three four five"] "blue whale bay" `shouldReturnLeft` DEPhraseTooLong
+      newPhraseRecord ["Blue whale, bay!"] "blue whale bay" `shouldReturnLeft` DEPhrasesNotDistinct
+      newPhraseRecord [] "blue whale bay" `shouldReturnLeft` DENoClearPhrases
+      newPhraseRecord (replicate 6 "green tea pot") "blue whale bay" `shouldReturnLeft` DETooManyClearPhrases
+  describe "phrase check" $ do
+    it "finds a clear phrase woven into ordinary text and consumes it" $ do
+      record <- phrases
+      Right (PCClear, record') <- pure $ checkPhrase record "Hey! Fancy the orange kettle tonight?"
+      length (clearPhrases record') `shouldBe` 1
+      fst <$> checkPhrase record' "fancy the orange kettle tonight" `shouldBe` Right PCNotFound
+      fst <$> checkPhrase record' "SILVER  canoe, later?" `shouldBe` Right PCClear
+    it "finds the duress phrase, and it wins over a clear phrase" $ do
+      record <- phrases
+      fst <$> checkPhrase record "running late, blue whale bay" `shouldBe` Right PCDuress
+      fst <$> checkPhrase record "orange kettle and blue whale bay" `shouldBe` Right PCDuress
+    it "reports no phrase for ordinary text" $ do
+      record <- phrases
+      fst <$> checkPhrase record "orange is a nice kettle colour" `shouldBe` Right PCNotFound
+  describe "session unlock" $ do
+    it "returns the real key for a clear phrase" $ do
+      (kp, record, keys, wrapped) <- lockedChat
+      Right UnlockAnswer {returnedKey, phraseCheck, duressAlert} <- pure $ answerUnlock kp record wrapped "silver canoe at 6?"
+      returnedKey `shouldBe` realKey keys
+      phraseCheck `shouldBe` PCClear
+      duressAlert `shouldBe` False
+    it "returns the decoy key and alerts the peer for the duress phrase, a wrong phrase or none" $ do
+      (kp, record, keys, wrapped) <- lockedChat
+      let decoyFor :: Text -> IO ()
+          decoyFor msg = do
+            Right UnlockAnswer {returnedKey, duressAlert} <- pure $ answerUnlock kp record wrapped msg
+            returnedKey `shouldBe` decoyKey keys
+            duressAlert `shouldBe` True
+      decoyFor "blue whale bay, how are you"
+      decoyFor "silver canoes"
+      decoyFor ""
+    it "does not unlock with another peer's key" $ do
+      (_, record, _, wrapped) <- lockedChat
+      other <- newDuressKeyPair
+      isLeft (answerUnlock other record wrapped "silver canoe") `shouldBe` True
+  describe "vaults" $ do
+    it "seals both vaults to the same size, and each key opens only its own vault" $ do
+      keys <- newVaultKeys
+      Right vaults@SealedVaults {vaultA, vaultB} <- sealVaults keys "real history, quite a bit longer than the decoy" "decoy"
+      B.length vaultA `shouldBe` B.length vaultB
+      openVault (realKey keys) vaults `shouldBe` Just "real history, quite a bit longer than the decoy"
+      openVault (decoyKey keys) vaults `shouldBe` Just "decoy"
+      other <- newVaultKeys
+      openVault (realKey other) vaults `shouldBe` Nothing
+    it "opens the vault matching the key the peer returned" $ do
+      (kp, record, keys, wrapped) <- lockedChat
+      Right vaults <- sealVaults keys "real" "decoy"
+      Right UnlockAnswer {returnedKey} <- pure $ answerUnlock kp record wrapped "blue whale bay"
+      Just k <- pure $ vaultKeyFromBytes $ vaultKeyBytes returnedKey
+      openVault k vaults `shouldBe` Just "decoy"
+  where
+    phrases = do
+      Right record <- newPhraseRecord ["orange kettle", "silver canoe"] "blue whale bay"
+      pure record
+    lockedChat = do
+      kp <- newDuressKeyPair
+      record <- phrases
+      keys <- newVaultKeys
+      Right wrapped <- lockChat (duressPublicKey kp) keys
+      pure (kp, record, keys, wrapped)
+
+shouldReturnLeft :: (Show a, Show e, Eq e) => IO (Either e a) -> e -> Expectation
+shouldReturnLeft action e = action >>= \case
+  Left e' -> e' `shouldBe` e
+  Right r -> expectationFailure $ "expected Left, got " <> show r

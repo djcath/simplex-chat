@@ -1,0 +1,344 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NamedFieldPuns #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
+
+-- | Per-session duress code words with peer-held history keys.
+--
+-- Threat model: an adversary who controls the user's phone, or coerces the user,
+-- must not learn whether the phrase typed at the start of a session was the clear
+-- phrase or the duress phrase, and must not be able to test guesses on the device.
+-- So the user's own device holds nothing that depends on the user's phrases:
+-- only the peer's device stores their salted hashes and decides the outcome.
+--
+-- Each chat keeps two history vaults on the device, real and decoy, sealed under
+-- fresh keys at every session end and stored in random order at equal size.
+-- Both keys are wrapped to the peer's duress public key, so the device alone cannot
+-- open either vault. On the next session the peer's device returns the real key
+-- for a clear phrase, and the decoy key for the duress phrase, a wrong phrase or none.
+module Simplex.Chat.Duress
+  ( DuressError (..),
+    DuressKeyPair (..),
+    VaultKey,
+    VaultKeys (..),
+    WrappedVaultKeys (..),
+    SealedVaults (..),
+    PhraseHash (..),
+    PhraseRecord (..),
+    PhraseCheck (..),
+    UnlockAnswer (..),
+    maxClearPhrases,
+    maxScannedWords,
+    newDuressKeyPair,
+    newPhraseRecord,
+    newVaultKeys,
+    vaultKeyBytes,
+    vaultKeyFromBytes,
+    lockChat,
+    sealVaults,
+    openVault,
+    checkPhrase,
+    answerUnlock,
+    normalizeWords,
+  )
+where
+
+import Control.Monad (unless, when)
+import Crypto.Cipher.ChaChaPoly1305 (Nonce)
+import qualified Crypto.Cipher.ChaChaPoly1305 as CP
+import Crypto.Error (CryptoFailable (..), eitherCryptoError)
+import Crypto.Hash.Algorithms (SHA256)
+import qualified Crypto.KDF.Argon2 as Argon2
+import qualified Crypto.KDF.HKDF as HKDF
+import qualified Crypto.MAC.Poly1305 as Poly1305
+import qualified Crypto.PubKey.Curve25519 as X25519
+import Crypto.Random (getRandomBytes)
+import Data.Bits (shiftL, shiftR, (.&.), (.|.))
+import Data.ByteArray (ScrubbedBytes, constEq)
+import qualified Data.ByteArray as BA
+import Data.ByteString (ByteString)
+import qualified Data.ByteString as B
+import Data.Char (isAlphaNum)
+import Data.List (findIndex, nub)
+import Data.Text (Text)
+import qualified Data.Text as T
+import Data.Text.Encoding (encodeUtf8)
+import Data.Word (Word8)
+
+data DuressError
+  = DEPhraseTooShort
+  | DEPhraseTooLong
+  | DEPhrasesNotDistinct
+  | DENoClearPhrases
+  | DETooManyClearPhrases
+  | DEBadPublicKey
+  | DEBadSecretKey
+  | DEBadWrappedKeys
+  | DECrypto String
+  deriving (Eq, Show)
+
+data DuressKeyPair = DuressKeyPair
+  { duressPublicKey :: ByteString,
+    duressSecretKey :: ScrubbedBytes
+  }
+
+newtype VaultKey = VaultKey ScrubbedBytes
+
+instance Eq VaultKey where
+  VaultKey a == VaultKey b = constEq a b
+
+instance Show VaultKey where
+  show _ = "VaultKey <hidden>"
+
+data VaultKeys = VaultKeys
+  { realKey :: VaultKey,
+    decoyKey :: VaultKey
+  }
+  deriving (Show)
+
+-- | Both vault keys, wrapped to the peer's duress public key; opaque to the owner.
+newtype WrappedVaultKeys = WrappedVaultKeys {unWrappedVaultKeys :: ByteString}
+  deriving (Eq, Show)
+
+-- | Two sealed vaults of equal length, in random order: position reveals nothing.
+data SealedVaults = SealedVaults
+  { vaultA :: ByteString,
+    vaultB :: ByteString
+  }
+  deriving (Eq, Show)
+
+data PhraseHash = PhraseHash
+  { phraseWords :: Int,
+    phraseHash :: ByteString
+  }
+  deriving (Eq, Show)
+
+-- | Hashes of one person's phrases, sent once at setup and stored only by their peer.
+-- Clear phrases are single-use: a phrase logged by spyware does not unlock the next session.
+data PhraseRecord = PhraseRecord
+  { phraseSalt :: ByteString,
+    clearPhrases :: [PhraseHash],
+    duressPhrase :: PhraseHash
+  }
+  deriving (Eq, Show)
+
+data PhraseCheck = PCClear | PCDuress | PCNotFound
+  deriving (Eq, Show)
+
+data UnlockAnswer = UnlockAnswer
+  { returnedKey :: VaultKey,
+    phraseCheck :: PhraseCheck,
+    -- | True for anything but a clear phrase: the peer's app shows its owner the private alert cue.
+    duressAlert :: Bool,
+    remainingPhrases :: PhraseRecord
+  }
+
+maxClearPhrases :: Int
+maxClearPhrases = 5
+
+minPhraseWords, maxPhraseWords, minPhraseLetters :: Int
+minPhraseWords = 2
+maxPhraseWords = 4
+minPhraseLetters = 8
+
+-- | Covert mode scans only the start of the first message, bounding the Argon2 work per check.
+maxScannedWords :: Int
+maxScannedWords = 24
+
+vaultKeyLen, nonceLen, tagLen, saltLen, hashLen :: Int
+vaultKeyLen = 32
+nonceLen = 12
+tagLen = 16
+saltLen = 16
+hashLen = 32
+
+newDuressKeyPair :: IO DuressKeyPair
+newDuressKeyPair = do
+  sk <- X25519.generateSecretKey
+  pure DuressKeyPair {duressPublicKey = BA.convert $ X25519.toPublic sk, duressSecretKey = BA.convert sk}
+
+-- | Run on the owner's device at setup; the result is sent to the peer and not kept.
+newPhraseRecord :: [Text] -> Text -> IO (Either DuressError PhraseRecord)
+newPhraseRecord clear duress = case validatePhrases clear duress of
+  Left e -> pure $ Left e
+  Right (clearWs, duressWs) -> do
+    phraseSalt <- getRandomBytes saltLen
+    pure $ do
+      clearPhrases <- mapM (hashPhrase phraseSalt) clearWs
+      duressPhrase <- hashPhrase phraseSalt duressWs
+      pure PhraseRecord {phraseSalt, clearPhrases, duressPhrase}
+
+validatePhrases :: [Text] -> Text -> Either DuressError ([[Text]], [Text])
+validatePhrases clear duress = do
+  when (null clear) $ Left DENoClearPhrases
+  when (length clear > maxClearPhrases) $ Left DETooManyClearPhrases
+  clearWs <- mapM validPhrase clear
+  duressWs <- validPhrase duress
+  let allWs = duressWs : clearWs
+  unless (length (nub allWs) == length allWs) $ Left DEPhrasesNotDistinct
+  pure (clearWs, duressWs)
+  where
+    validPhrase p = do
+      let ws = normalizeWords p
+      when (length ws < minPhraseWords || sum (map T.length ws) < minPhraseLetters) $ Left DEPhraseTooShort
+      when (length ws > maxPhraseWords) $ Left DEPhraseTooLong
+      pure ws
+
+normalizeWords :: Text -> [Text]
+normalizeWords = T.words . T.map (\c -> if isAlphaNum c then c else ' ') . T.toLower
+
+hashPhrase :: ByteString -> [Text] -> Either DuressError PhraseHash
+hashPhrase salt ws = PhraseHash (length ws) <$> argon2 salt (T.unwords ws)
+
+argon2 :: ByteString -> Text -> Either DuressError ByteString
+argon2 salt p = cryptoE $ Argon2.hash opts (encodeUtf8 p) salt hashLen
+  where
+    opts = Argon2.Options {Argon2.iterations = 2, Argon2.memory = 8192, Argon2.parallelism = 1, Argon2.variant = Argon2.Argon2id, Argon2.version = Argon2.Version13}
+
+newVaultKeys :: IO VaultKeys
+newVaultKeys = VaultKeys <$> newKey <*> newKey
+  where
+    newKey = VaultKey <$> getRandomBytes vaultKeyLen
+
+vaultKeyBytes :: VaultKey -> ByteString
+vaultKeyBytes (VaultKey k) = BA.convert k
+
+vaultKeyFromBytes :: ByteString -> Maybe VaultKey
+vaultKeyFromBytes bs
+  | B.length bs == vaultKeyLen = Just $ VaultKey $ BA.convert bs
+  | otherwise = Nothing
+
+-- | Run at every session end. The caller must then drop its references to the vault keys:
+-- from this point only the peer can return either of them.
+lockChat :: ByteString -> VaultKeys -> IO (Either DuressError WrappedVaultKeys)
+lockChat peerPub VaultKeys {realKey = VaultKey r, decoyKey = VaultKey d} =
+  case cryptoE (X25519.publicKey peerPub) of
+    Left _ -> pure $ Left DEBadPublicKey
+    Right pk -> do
+      eph <- X25519.generateSecretKey
+      nonce <- getRandomBytes nonceLen
+      let ephPub = BA.convert (X25519.toPublic eph) :: ByteString
+          key = wrapKey (X25519.dh pk eph) ephPub peerPub
+          plain = BA.convert r <> BA.convert d :: ByteString
+      pure $ (\ct -> WrappedVaultKeys $ ephPub <> nonce <> ct) <$> aeadSeal key nonce wrapAD plain
+
+unwrapVaultKeys :: DuressKeyPair -> WrappedVaultKeys -> Either DuressError VaultKeys
+unwrapVaultKeys DuressKeyPair {duressPublicKey, duressSecretKey} (WrappedVaultKeys w) = do
+  let (ephPub, rest) = B.splitAt 32 w
+      (nonce, ct) = B.splitAt nonceLen rest
+  unless (B.length ct == 2 * vaultKeyLen + tagLen) $ Left DEBadWrappedKeys
+  sk <- either (const $ Left DEBadSecretKey) Right $ cryptoE (X25519.secretKey duressSecretKey)
+  epk <- either (const $ Left DEBadWrappedKeys) Right $ cryptoE (X25519.publicKey ephPub)
+  let key = wrapKey (X25519.dh epk sk) ephPub duressPublicKey
+  plain <- maybe (Left DEBadWrappedKeys) Right =<< aeadOpen key nonce wrapAD ct
+  let (r, d) = B.splitAt vaultKeyLen plain
+  pure VaultKeys {realKey = VaultKey $ BA.convert r, decoyKey = VaultKey $ BA.convert d}
+
+wrapKey :: X25519.DhSecret -> ByteString -> ByteString -> ScrubbedBytes
+wrapKey shared ephPub peerPub = HKDF.expand (HKDF.extract (ephPub <> peerPub) shared :: HKDF.PRK SHA256) ("veil duress wrap v1" :: ByteString) 32
+
+wrapAD, vaultAD :: ByteString
+wrapAD = "veil.duress.wrap.v1"
+vaultAD = "veil.duress.vault.v1"
+
+-- | Seals real and decoy history under their keys, padded to one size bucket, in random order.
+sealVaults :: VaultKeys -> ByteString -> ByteString -> IO (Either DuressError SealedVaults)
+sealVaults VaultKeys {realKey, decoyKey} real decoy = do
+  let size = bucketSize $ 4 + max (B.length real) (B.length decoy)
+  r <- seal realKey $ pad size real
+  d <- seal decoyKey $ pad size decoy
+  swap <- odd . B.head <$> getRandomBytes 1
+  pure $ (\r' d' -> if swap then SealedVaults d' r' else SealedVaults r' d') <$> r <*> d
+  where
+    seal (VaultKey k) plain = do
+      nonce <- getRandomBytes nonceLen
+      pure $ (nonce <>) <$> aeadSeal k nonce vaultAD plain
+
+-- | The owner's device does not know which vault a returned key opens; it shows whichever opens.
+openVault :: VaultKey -> SealedVaults -> Maybe ByteString
+openVault (VaultKey k) SealedVaults {vaultA, vaultB} = case tryOpen vaultA of
+  Just p -> Just p
+  Nothing -> tryOpen vaultB
+  where
+    tryOpen blob =
+      let (nonce, ct) = B.splitAt nonceLen blob
+       in either (const Nothing) (>>= unpad) $ aeadOpen k nonce vaultAD ct
+
+bucketSize :: Int -> Int
+bucketSize n = until (>= n) (* 2) 4096
+
+pad :: Int -> ByteString -> ByteString
+pad size bs = encodeLen (B.length bs) <> bs <> B.replicate (size - 4 - B.length bs) 0
+
+unpad :: ByteString -> Maybe ByteString
+unpad bs = case B.unpack (B.take 4 bs) of
+  [a, b, c, d]
+    | n <= B.length bs - 4 -> Just $ B.take n $ B.drop 4 bs
+    where
+      n = foldl (\acc w -> (acc `shiftL` 8) .|. fromIntegral w) 0 [a, b, c, d]
+  _ -> Nothing
+
+encodeLen :: Int -> ByteString
+encodeLen n = B.pack [byte 24, byte 16, byte 8, byte 0]
+  where
+    byte s = fromIntegral ((n `shiftR` s) .&. 0xff) :: Word8
+
+-- | Scans the start of a message for the duress phrase and the unused clear phrases.
+-- The duress phrase wins when both appear. A matched clear phrase is consumed.
+checkPhrase :: PhraseRecord -> Text -> Either DuressError (PhraseCheck, PhraseRecord)
+checkPhrase record@PhraseRecord {phraseSalt, clearPhrases, duressPhrase} msg = do
+  let ws = take maxScannedWords $ normalizeWords msg
+      lens = nub $ phraseWords duressPhrase : map phraseWords clearPhrases
+  windows <- mapM (\n -> mapM (hashWindow n) (windowsOf n ws)) lens
+  let hashes = concat windows
+      found PhraseHash {phraseWords = n, phraseHash = h} = any (\(n', h') -> n == n' && constEq h h') hashes
+  pure $
+    if found duressPhrase
+      then (PCDuress, record)
+      else case findIndex found clearPhrases of
+        Just i -> (PCClear, record {clearPhrases = take i clearPhrases <> drop (i + 1) clearPhrases})
+        Nothing -> (PCNotFound, record)
+  where
+    hashWindow n w = (n,) <$> argon2 phraseSalt (T.unwords w)
+    windowsOf n ws = [take n (drop i ws) | i <- [0 .. length ws - n]]
+
+-- | Run on the peer's device when the first message of a session arrives with the wrapped keys.
+-- Every outcome returns a key of the same length, so the owner's device behaves the same way.
+answerUnlock :: DuressKeyPair -> PhraseRecord -> WrappedVaultKeys -> Text -> Either DuressError UnlockAnswer
+answerUnlock kp record wrapped msg = do
+  VaultKeys {realKey, decoyKey} <- unwrapVaultKeys kp wrapped
+  (phraseCheck, remainingPhrases) <- checkPhrase record msg
+  let clear = phraseCheck == PCClear
+  pure
+    UnlockAnswer
+      { returnedKey = if clear then realKey else decoyKey,
+        phraseCheck,
+        duressAlert = not clear,
+        remainingPhrases
+      }
+
+aeadSeal :: ScrubbedBytes -> ByteString -> ByteString -> ByteString -> Either DuressError ByteString
+aeadSeal key nonceBs ad plain = do
+  st <- aeadInit key nonceBs ad
+  let (ct, st') = CP.encrypt plain st
+  pure $ ct <> BA.convert (CP.finalize st')
+
+-- | Left for a malformed key or nonce, Right Nothing for a failed authentication.
+aeadOpen :: ScrubbedBytes -> ByteString -> ByteString -> ByteString -> Either DuressError (Maybe ByteString)
+aeadOpen key nonceBs ad blob
+  | B.length blob < tagLen = pure Nothing
+  | otherwise = do
+      st <- aeadInit key nonceBs ad
+      let (ct, tag) = B.splitAt (B.length blob - tagLen) blob
+          (plain, st') = CP.decrypt ct st
+          Poly1305.Auth expected = CP.finalize st'
+      pure $ if constEq expected tag then Just plain else Nothing
+
+aeadInit :: ScrubbedBytes -> ByteString -> ByteString -> Either DuressError CP.State
+aeadInit key nonceBs ad = do
+  nonce <- cryptoE (CP.nonce12 nonceBs) :: Either DuressError Nonce
+  st <- cryptoE $ CP.initialize key nonce
+  pure $ CP.finalizeAAD $ CP.appendAAD ad st
+
+cryptoE :: CryptoFailable a -> Either DuressError a
+cryptoE = either (Left . DECrypto . show) Right . eitherCryptoError

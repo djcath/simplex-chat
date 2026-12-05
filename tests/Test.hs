@@ -45,6 +45,7 @@ import ChatTests.DBUtils
 import Control.Logger.Simple
 import Data.Time.Clock.System
 import BadgeTests
+import DuressTests
 import ImageTests
 import JSONTests
 import MarkdownTests
@@ -174,6 +175,7 @@ main = do
       describe "Message batching" batchingTests
       describe "Operators" operatorTests
       describe "Random servers" randomServersTests
+      describe "Duress code words" duressTests
       describe "Image resize" imageTests
 #if !defined(dbPostgres)
       around (tmpTestBracket chatQueryStats agentQueryStats portBases) $ describe "names tests" chatNamesTests
