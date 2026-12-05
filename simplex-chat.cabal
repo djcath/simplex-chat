@@ -51,6 +51,7 @@ library
       Simplex.Chat.Controller
       Simplex.Chat.Delivery
       Simplex.Chat.Duress
+      Simplex.Chat.Duress.Decoy
       Simplex.Chat.Files
       Simplex.Chat.Image
       Simplex.Chat.Library.Commands

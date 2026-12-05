@@ -7,7 +7,12 @@ module DuressTests where
 import qualified Data.ByteString as B
 import Data.Either (isLeft)
 import Data.Text (Text)
+import Data.Char (isAlpha)
+import Data.List (nub, sort)
+import qualified Data.Text as T
+import Data.Time.Clock (NominalDiffTime, UTCTime, addUTCTime, diffUTCTime, getCurrentTime)
 import Simplex.Chat.Duress
+import Simplex.Chat.Duress.Decoy
 import Test.Hspec
 
 duressTests :: Spec
@@ -54,6 +59,29 @@ duressTests = do
       (_, record, _, wrapped) <- lockedChat
       other <- newDuressKeyPair
       isLeft (answerUnlock other record wrapped "silver canoe") `shouldBe` True
+  describe "decoy history" $ do
+    it "is the same for a seed, and different for another seed" $ do
+      now <- getCurrentTime
+      let since = addUTCTime (-14 * 86400) now
+          gen seed = map decoyText $ generateDecoy (B.replicate decoySeedLen seed) [] since now 40
+      gen 1 `shouldBe` gen 1
+      length (gen 1) >= 40 `shouldBe` True
+      length (filter (`elem` gen 2) (gen 1)) * 3 < length (gen 1) `shouldBe` True
+    it "falls between the start and now, in order, without repeated lines, on the chat's days" $ do
+      now <- getCurrentTime
+      let since = addUTCTime (-30 * 86400) now
+          realTimes = [addUTCTime (-86400 * fromIntegral d) now | d <- [2, 5, 9 :: Int]]
+          ls = generateDecoy (B.replicate decoySeedLen 3) realTimes since now 60
+          ts = map decoyTs ls
+          key = T.filter isAlpha . T.toLower . decoyText
+      all (\t -> t >= since && t < now) ts `shouldBe` True
+      ts `shouldBe` sort ts
+      length (nub $ map key ls) `shouldBe` length ls
+      all (\t -> any (\r -> abs (realToFrac (t `diffTime` r) :: Double) < 24 * 3600) realTimes) ts `shouldBe` True
+      any decoySent ls && not (all decoySent ls) `shouldBe` True
+    it "is empty for a seed of the wrong length" $ do
+      now <- getCurrentTime
+      generateDecoy "short" [] now now 10 `shouldBe` []
   describe "vaults" $ do
     it "seals both vaults to the same size, and each key opens only its own vault" $ do
       keys <- newVaultKeys
@@ -93,6 +121,9 @@ duressTests = do
       keys <- newVaultKeys
       Right wrapped <- wrapVaultKeys (duressPublicKey kp) keys
       pure (kp, record, keys, wrapped)
+
+diffTime :: UTCTime -> UTCTime -> NominalDiffTime
+diffTime = diffUTCTime
 
 vaultA' :: SealedVaults -> B.ByteString
 vaultA' SealedVaults {vaultA} = vaultA

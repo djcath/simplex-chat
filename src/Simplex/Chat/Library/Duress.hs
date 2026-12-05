@@ -23,9 +23,13 @@ where
 import Control.Logger.Simple (logError)
 import Control.Monad (unless, void, when)
 import Control.Monad.IO.Class (liftIO)
+import Crypto.Random (getRandomBytes)
+import Data.ByteString (ByteString)
 import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
+import Data.Time.Clock (addUTCTime, getCurrentTime)
 import qualified Simplex.Chat.Duress as D
+import Simplex.Chat.Duress.Decoy (decoySeedLen, generateDecoy)
 import Simplex.Chat.Controller
 import Simplex.Chat.Library.Internal (sendDirectContactMessage)
 import Simplex.Chat.Protocol
@@ -75,17 +79,30 @@ applyPeerSetup user ct d_ setup@DuressSetup {publicKey = B64UrlByteString peerPu
 createOwnVaults :: User -> Contact -> CM ()
 createOwnVaults = createOwnVaults_ False
 
--- | Needs both setups: the contact's key, to wrap to, and this user's own, so that the contact can check phrases.
+-- | Needs both setups: the contact's key, to wrap to, and this user's own, so that the contact can check
+-- phrases. The decoy vault is filled now, the only time this device holds its key.
 createOwnVaults_ :: Bool -> User -> Contact -> CM ()
 createOwnVaults_ replace user ct =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownKeys = Just _, peerPublicKey = Just peerPub, ownVaults}
       | replace || isNothing ownVaults -> do
           keys@D.VaultKeys {realKey} <- liftIO D.newVaultKeys
-          sealed <- liftIO (D.sealVaults keys "" "") >>= duressE
+          decoy <- decoyFor user ct
+          sealed <- liftIO (D.sealVaults keys "" decoy) >>= duressE
           wrapped <- liftIO (D.wrapVaultKeys peerPub keys) >>= duressE
           withStore' $ \db -> setOwnVaults db user ct OwnVaults {wrappedKeys = wrapped, sealedVaults = sealed} realKey
     _ -> pure ()
+
+-- | Generated small talk shaped like the chat so far: about as many lines (12 to 300), at the times
+-- of day the chat is active, over at least the last two weeks. The seed is used once and not kept.
+decoyFor :: User -> Contact -> CM ByteString
+decoyFor user ct = do
+  times <- withStore' $ \db -> getMsgItemTimes db user ct
+  now <- liftIO getCurrentTime
+  seed <- liftIO $ getRandomBytes decoySeedLen
+  let since = minimum $ addUTCTime (-14 * 86400) now : times
+      count = max 12 $ min 300 $ length times
+  liftIO $ decoyHistory $ generateDecoy seed times since now count
 
 -- | Sent before the first content message of a session; the contact checks the phrase in that message.
 sendDuressUnlockIfLocked :: User -> Contact -> CM ()

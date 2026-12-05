@@ -23,6 +23,8 @@ module Simplex.Chat.Store.Duress
     burnPeerDuress,
     lockOwnHistory,
     unlockOwnHistory,
+    getMsgItemTimes,
+    decoyHistory,
   )
 where
 
@@ -37,15 +39,21 @@ import qualified Data.ByteString.Lazy as LB
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Time.Clock (UTCTime, getCurrentTime)
+import Crypto.Random (getRandomBytes)
+import Simplex.Chat.Duress.Decoy (DecoyLine (..))
+import Simplex.Chat.Messages (CIStatus (..), MsgDirectionI, SndCIStatusProgress (..))
+import Simplex.Chat.Messages.CIContent (CIContent (..), dbJsonCIContent, toCIContentTag)
 import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), resealVault, vaultKeyBytes, vaultKeyFromBytes)
-import Simplex.Chat.Protocol (DuressSetup)
+import Simplex.Chat.Protocol (DuressSetup, MsgContent (..), MsgContentTag (..))
 import Simplex.Chat.Store.Messages (deleteContactCIs)
 import Simplex.Chat.Store.Shared (insertedRowId)
 import Simplex.Chat.Types (B64UrlByteString (..), Contact (..), User (..))
+import Simplex.Messaging.Agent.Protocol (MsgReceiptStatus (..))
 import Simplex.Messaging.Agent.Store.DB (Binary (..), BoolInt (..))
+import Simplex.Messaging.Encoding.String (StrEncoding (..))
 import qualified Simplex.Messaging.Agent.Store.DB as DB
 import Simplex.Messaging.Parsers (defaultJSON)
-import Simplex.Messaging.Util (decodeJSON, encodeJSON, maybeFirstRow)
+import Simplex.Messaging.Util (decodeJSON, encodeJSON, maybeFirstRow, safeDecodeUtf8)
 #if defined(dbPostgres)
 import Database.PostgreSQL.Simple (Only (..), Query, ToRow, (:.) (..))
 import Database.PostgreSQL.Simple.SqlQQ (sql)
@@ -287,3 +295,40 @@ restoreVaultItem db User {userId} Contact {contactId} VaultItem {sent, itemTs, i
       ((userId, contactId, itemId, fileName, filePath, fileSize, chunkSize, fileStatus) :. (bin <$> cryptoKey, bin <$> cryptoNonce, fileProtocol, fileType, fileInline, createdAt, updatedAt))
   where
     bin (B64UrlByteString b) = Binary b
+
+-- | Times of the chat's message items, which the decoy's activity follows.
+getMsgItemTimes :: DB.Connection -> User -> Contact -> IO [UTCTime]
+getMsgItemTimes db User {userId} Contact {contactId} =
+  map fromOnly
+    <$> DB.query db "SELECT item_ts FROM chat_items WHERE user_id = ? AND contact_id = ? AND msg_content_tag IS NOT NULL" (userId, contactId)
+
+-- | Decoy lines in the stored form of delivered and read text messages, each with a fresh shared
+-- message ID as real items have, so the decoy's items read like the chat's own.
+decoyHistory :: [DecoyLine] -> IO ByteString
+decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
+  where
+    toItem DecoyLine {decoySent, decoyText, decoyTs} = do
+      sharedId <- getRandomBytes 24
+      let mc = MCText decoyText
+          (itemContent, itemContentTag, itemStatus)
+            | decoySent = stored (CISndMsgContent mc) (CISSndRcvd MROk SSPComplete)
+            | otherwise = stored (CIRcvMsgContent mc) CISRcvRead
+      pure
+        VaultItem
+          { sent = decoySent,
+            itemTs = decoyTs,
+            itemContent,
+            itemText = decoyText,
+            itemStatus,
+            itemContentTag = Just itemContentTag,
+            msgContentTag = Just $ safeDecodeUtf8 $ strEncode MCText_,
+            sharedMsgId = Just $ B64UrlByteString sharedId,
+            edited = Nothing,
+            viewed = decoySent,
+            hasLink = False,
+            createdAt = decoyTs,
+            updatedAt = decoyTs,
+            file = Nothing
+          }
+    stored :: MsgDirectionI d => CIContent d -> CIStatus d -> (Text, Text, Text)
+    stored c st = (encodeJSON $ dbJsonCIContent c, toCIContentTag c, safeDecodeUtf8 $ strEncode st)

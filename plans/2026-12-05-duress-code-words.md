@@ -64,15 +64,28 @@ shows the contact a private alert cue.
   Edit history is not kept. A file's crypto key travels with its record, so a
   locally encrypted file is readable only while its vault is open; files saved
   without local encryption stay readable on disk.
+- Decoy history (`Simplex.Chat.Duress.Decoy`): when the vaults are made, the only
+  time the device holds the decoy key, the decoy vault is filled with small talk
+  generated from a random seed that is used once and not kept. Each chat gets its
+  own writing style per side; a line is never repeated within a chat; replies
+  agree with their opener (time, dish, errand). There are about as many lines as
+  the chat's messages so far (12 to 300), in exchanges placed on the days and at
+  the times the chat is active, over at least the last two weeks. Each item is
+  stored as a delivered or read text message with a fresh shared message ID.
+  Limits: the grammar ships with the app, so someone who knows the app can learn
+  to recognise its lines; short replies ("yeah", "ok") are common to many chats,
+  as in real ones; and the decoy does not grow after setup, while the real
+  history does (vault sizes stay equal, but a long friendship with a short decoy
+  can look odd).
 - Events: `contactDuressSetup`, `contactDuressAlert` (contact's device only),
   `duressChatUnlocked` and `duressChatLocked` (owner's device, the same for every
   outcome). Chat scenario tests: `/SimpleX chat client/duress tests/`.
 
 ## Remaining work
 
-1. Decoy generator: on-device small-talk model, seeded per chat, no shared
-   phrase lists, lines checked against earlier lines of that chat; it fills the
-   decoy vault before its first use.
+1. Decoy from an on-device language model, where the platform has one (lines
+   passed by the app at setup), and a decoy that keeps growing after setup, for
+   example segments sealed to the contact's key during real sessions.
 2. Contact's side in pretend mode: on an alert, the contact's app shows its own
    decoy history of that chat, so both sides refer to the same past.
 3. Apps: setup screen (in person, after verification, with local file encryption

@@ -101,12 +101,16 @@ testDuressHistory =
     realHistory <- getChat alice
     lockChat alice
     getChat alice `shouldReturn` [(1, "chat banner")]
-    -- duress: the decoy vault opens, which holds nothing yet
+    -- duress: the decoy vault opens, with generated small talk and none of the real messages
     alice #> "@bob blue whale bay"
     bob <## "alice: duress"
     bob <# "alice> blue whale bay"
     alice <## "bob: chat unlocked"
-    getChat alice `shouldReturn` [(1, "chat banner"), (1, "blue whale bay")]
+    decoy <- getChat alice
+    take 1 decoy `shouldBe` [(1, "chat banner")]
+    last decoy `shouldBe` (1, "blue whale bay")
+    length decoy >= 14 `shouldBe` True
+    any (`elem` decoy) [(1, "the real plan"), (0, "noted")] `shouldBe` False
     alice #> "@bob just small talk"
     bob <# "alice> just small talk"
     lockChat alice
@@ -121,7 +125,7 @@ testDuressHistory =
     bob <## "alice: duress"
     bob <# "alice> red herring"
     alice <## "bob: chat unlocked"
-    getChat alice `shouldReturn` [(1, "chat banner"), (1, "blue whale bay"), (1, "just small talk"), (1, "red herring")]
+    getChat alice `shouldReturn` (decoy <> [(1, "just small talk"), (1, "red herring")])
   where
     getChat :: HasCallStack => TestCC -> IO [(Int, String)]
     getChat cc = do
