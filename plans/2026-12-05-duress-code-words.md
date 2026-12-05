@@ -75,6 +75,7 @@ shows the contact a private alert cue.
    decoy vault before its first use.
 2. Contact's side in pretend mode: on an alert, the contact's app shows its own
    decoy history of that chat, so both sides refer to the same past.
-3. Apps: setup screen (local file encryption required), (in person, after verification), session lock on
-   background, screen off, idle timeout and panic gesture, covert mode, alert cue.
+3. Apps: setup screen (in person, after verification, with local file encryption
+   on), session lock on background, screen off, idle timeout and panic gesture,
+   covert mode, alert cue.
 4. Tamarin model of setup, lock and unlock; external audit before release.
