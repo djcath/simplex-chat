@@ -591,6 +591,7 @@ struct ChatListView: View {
                 }
                 .listStyle(.plain)
                 .onChange(of: chatModel.chatId) { currentChatId in
+                    DuressLock.shared.chatChanged(to: currentChatId)
                     if let chatId = chatModel.chatToTop, currentChatId != chatId {
                         chatModel.chatToTop = nil
                         chatModel.popChat(chatId)
@@ -721,17 +722,20 @@ struct SubsStatusIndicator: View {
     @AppStorage(DEFAULT_SHOW_SUBSCRIPTION_PERCENTAGE) private var showSubscriptionPercentage = false
 
     var body: some View {
-        Button {
-            showServersSummary = true
-        } label: {
-            HStack(spacing: 4) {
-                Text("Chats").foregroundStyle(Color.primary).fixedSize().font(.headline)
-                SubscriptionStatusIndicatorView(subs: subs, hasSess: hasSess)
-                if showSubscriptionPercentage {
-                    SubscriptionStatusPercentageView(subs: subs, hasSess: hasSess)
-                }
+        HStack(spacing: 4) {
+            Text("Chats").foregroundStyle(Color.primary).fixedSize().font(.headline)
+            SubscriptionStatusIndicatorView(subs: subs, hasSess: hasSess)
+            if showSubscriptionPercentage {
+                SubscriptionStatusPercentageView(subs: subs, hasSess: hasSess)
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { showServersSummary = true }
+        // panic gesture: locks every code-word chat
+        .onLongPressGesture { DuressLock.shared.lockAllNow() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: Text("Lock code-word chats")) { DuressLock.shared.lockAllNow() }
         .disabled(ChatModel.shared.chatRunning != true)
         .onAppear {
             startTask()

@@ -183,6 +183,7 @@ struct ChatInfoView: View {
 
                     Section {
                         if let code = connectionCode { verifyCodeButton(code) }
+                        if contact.verified { duressButton() }
                         contactPreferencesButton()
                         sendReceiptsOption()
                         if let connStats = connectionStats,
@@ -470,6 +471,15 @@ struct ChatInfoView: View {
                 contact.verified ? "View security code" : "Verify security code",
                 systemImage: contact.verified ? "checkmark.shield" : "shield"
             )
+        }
+    }
+
+    private func duressButton() -> some View {
+        NavigationLink {
+            DuressView(contact: contact)
+                .modifier(ThemedBackground(grouped: true))
+        } label: {
+            Label("Code words", systemImage: "key")
         }
     }
 

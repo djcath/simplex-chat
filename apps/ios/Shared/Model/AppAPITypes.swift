@@ -161,6 +161,17 @@ enum ChatCommand: ChatCmdProtocol {
     case apiSetUserDomain(userId: Int64, simplexDomain: String?)
     case apiVerifyContactDomain(contactId: Int64)
     case apiVerifyGroupDomain(groupId: Int64)
+    // duress code words
+    case apiSetDuressPhrases(contactId: Int64, phrases: DuressPhrases)
+    case apiLockDuressChat(contactId: Int64)
+    case apiLockAllDuressChats(userId: Int64)
+    case apiRequestDuressCheck(contactId: Int64)
+    case apiBurnDuressKey(contactId: Int64)
+    case apiClearDuressAlert(contactId: Int64)
+    case apiAcceptDuressSetup(contactId: Int64)
+    case apiGetDuressDecoy(contactId: Int64)
+    case apiGetDuressInfo(contactId: Int64)
+    case apiGetDuressAlerts(userId: Int64)
     case apiAcceptContact(incognito: Bool, contactReqId: Int64)
     case apiRejectContact(contactReqId: Int64)
     // WebRTC calls
@@ -394,6 +405,16 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiSetPublicGroupAccess(groupId, access): return "/_public group access #\(groupId) \(encodeJSON(access))"
             case let .apiVerifyContactDomain(contactId): return "/_verify domain @\(contactId)"
             case let .apiVerifyGroupDomain(groupId): return "/_verify domain #\(groupId)"
+            case let .apiSetDuressPhrases(contactId, phrases): return "/_duress set @\(contactId) \(encodeJSON(phrases))"
+            case let .apiLockDuressChat(contactId): return "/_duress lock @\(contactId)"
+            case let .apiLockAllDuressChats(userId): return "/_duress lock all \(userId)"
+            case let .apiRequestDuressCheck(contactId): return "/_duress check @\(contactId)"
+            case let .apiBurnDuressKey(contactId): return "/_duress burn @\(contactId)"
+            case let .apiClearDuressAlert(contactId): return "/_duress clear @\(contactId)"
+            case let .apiAcceptDuressSetup(contactId): return "/_duress accept @\(contactId)"
+            case let .apiGetDuressDecoy(contactId): return "/_duress decoy @\(contactId)"
+            case let .apiGetDuressInfo(contactId): return "/_duress info @\(contactId)"
+            case let .apiGetDuressAlerts(userId): return "/_duress alerts \(userId)"
             case let .apiAcceptContact(incognito, contactReqId): return "/_accept incognito=\(onOff(incognito)) \(contactReqId)"
             case let .apiRejectContact(contactReqId): return "/_reject \(contactReqId)"
             case let .apiSendCallInvitation(contact, callType): return "/_call invite @\(contact.apiId) \(encodeJSON(callType))"
@@ -590,6 +611,16 @@ enum ChatCommand: ChatCmdProtocol {
             case .apiSetUserDomain: return "apiSetUserDomain"
             case .apiVerifyContactDomain: return "apiVerifyContactDomain"
             case .apiVerifyGroupDomain: return "apiVerifyGroupDomain"
+            case .apiSetDuressPhrases: return "apiSetDuressPhrases"
+            case .apiLockDuressChat: return "apiLockDuressChat"
+            case .apiLockAllDuressChats: return "apiLockAllDuressChats"
+            case .apiRequestDuressCheck: return "apiRequestDuressCheck"
+            case .apiBurnDuressKey: return "apiBurnDuressKey"
+            case .apiClearDuressAlert: return "apiClearDuressAlert"
+            case .apiAcceptDuressSetup: return "apiAcceptDuressSetup"
+            case .apiGetDuressDecoy: return "apiGetDuressDecoy"
+            case .apiGetDuressInfo: return "apiGetDuressInfo"
+            case .apiGetDuressAlerts: return "apiGetDuressAlerts"
             case .apiAcceptContact: return "apiAcceptContact"
             case .apiRejectContact: return "apiRejectContact"
             case .apiSendCallInvitation: return "apiSendCallInvitation"
@@ -677,6 +708,8 @@ enum ChatCommand: ChatCmdProtocol {
             return .apiDeleteUser(userId: userId, delSMPQueues: delSMPQueues, viewPwd: obfuscate(viewPwd))
         case let .testStorageEncryption(key):
             return .testStorageEncryption(key: obfuscate(key))
+        case let .apiSetDuressPhrases(contactId, phrases):
+            return .apiSetDuressPhrases(contactId: contactId, phrases: DuressPhrases(clearWords: phrases.clearWords.map { obfuscate($0) }, duressWords: obfuscate(phrases.duressWords)))
         // a code or a store receipt is a bearer secret until it is redeemed, and the terminal shows and copies cmdString
         case let .apiRedeemBadgeCode(userId, code):
             return .apiRedeemBadgeCode(userId: userId, code: obfuscate(code))
@@ -1067,6 +1100,9 @@ indirect enum ChatResponse2: Decodable, ChatAPIResult {
     case membersBlockedForAllUser(user: UserRef, groupInfo: GroupInfo, members: [GroupMember], blocked: Bool)
     case groupUpdated(user: UserRef, toGroup: GroupInfo)
     case contactDomainVerified(user: UserRef, contact: Contact, verificationFailure: String?)
+    case contactDuressDecoy(user: UserRef, contact: Contact, decoyLines: [DuressDecoyLine])
+    case contactDuressInfo(user: UserRef, contact: Contact, duressInfo: DuressInfo)
+    case duressAlerts(user: UserRef, contactIds: [Int64])
     case groupDomainVerified(user: UserRef, groupInfo: GroupInfo, verificationFailure: String?)
     case groupLinkCreated(user: UserRef, groupInfo: GroupInfo, groupLink: GroupLink)
     case groupLink(user: UserRef, groupInfo: GroupInfo, groupLink: GroupLink)
@@ -1131,6 +1167,9 @@ indirect enum ChatResponse2: Decodable, ChatAPIResult {
         case .membersBlockedForAllUser: "membersBlockedForAllUser"
         case .groupUpdated: "groupUpdated"
         case .contactDomainVerified: "contactDomainVerified"
+        case .contactDuressDecoy: "contactDuressDecoy"
+        case .contactDuressInfo: "contactDuressInfo"
+        case .duressAlerts: "duressAlerts"
         case .groupDomainVerified: "groupDomainVerified"
         case .groupLinkCreated: "groupLinkCreated"
         case .groupLink: "groupLink"
@@ -1189,6 +1228,9 @@ indirect enum ChatResponse2: Decodable, ChatAPIResult {
         case let .membersBlockedForAllUser(u, groupInfo, members, blocked): return withUser(u, "groupInfo: \(groupInfo)\nmember: \(members)\nblocked: \(blocked)")
         case let .groupUpdated(u, toGroup): return withUser(u, String(describing: toGroup))
         case let .contactDomainVerified(u, contact, verificationFailure): return withUser(u, "contact: \(contact)\nverificationFailure: \(verificationFailure ?? "ok")")
+        case let .contactDuressDecoy(u, contact, decoyLines): return withUser(u, "contact: \(contact.id)\ndecoyLines: \(decoyLines.count)")
+        case let .contactDuressInfo(u, contact, duressInfo): return withUser(u, "contact: \(contact.id)\nduressInfo: \(String(describing: duressInfo))")
+        case let .duressAlerts(u, contactIds): return withUser(u, "contactIds: \(contactIds)")
         case let .groupDomainVerified(u, groupInfo, verificationFailure): return withUser(u, "groupInfo: \(groupInfo)\nverificationFailure: \(verificationFailure ?? "ok")")
         case let .groupLinkCreated(u, groupInfo, groupLink): return withUser(u, "groupInfo: \(groupInfo)\ngroupLink: \(groupLink)")
         case let .groupLink(u, groupInfo, groupLink): return withUser(u, "groupInfo: \(groupInfo)\ngroupLink: \(groupLink)")
@@ -1232,6 +1274,11 @@ indirect enum ChatResponse2: Decodable, ChatAPIResult {
 indirect enum ChatEvent: Decodable, ChatAPIResult {
     case chatSuspended
     case contactSwitch(user: UserRef, contact: Contact, switchProgress: SwitchProgress)
+    case contactDuressSetup(user: UserRef, contact: Contact)
+    case contactDuressChanged(user: UserRef, contact: Contact)
+    case contactDuressAlert(user: UserRef, contact: Contact, decoyLines: [DuressDecoyLine])
+    case duressChatUnlocked(user: UserRef, contact: Contact)
+    case duressChatLocked(user: UserRef, contact: Contact)
     case groupMemberSwitch(user: UserRef, groupInfo: GroupInfo, member: GroupMember, switchProgress: SwitchProgress)
     case contactRatchetSync(user: UserRef, contact: Contact, ratchetSyncProgress: RatchetSyncProgress)
     case groupMemberRatchetSync(user: UserRef, groupInfo: GroupInfo, member: GroupMember, ratchetSyncProgress: RatchetSyncProgress)
@@ -1318,6 +1365,11 @@ indirect enum ChatEvent: Decodable, ChatAPIResult {
         switch self {
         case .chatSuspended: "chatSuspended"
         case .contactSwitch: "contactSwitch"
+        case .contactDuressSetup: "contactDuressSetup"
+        case .contactDuressChanged: "contactDuressChanged"
+        case .contactDuressAlert: "contactDuressAlert"
+        case .duressChatUnlocked: "duressChatUnlocked"
+        case .duressChatLocked: "duressChatLocked"
         case .groupMemberSwitch: "groupMemberSwitch"
         case .contactRatchetSync: "contactRatchetSync"
         case .groupMemberRatchetSync: "groupMemberRatchetSync"
@@ -1398,6 +1450,11 @@ indirect enum ChatEvent: Decodable, ChatAPIResult {
         switch self {
         case .chatSuspended: return noDetails
         case let .contactSwitch(u, contact, switchProgress): return withUser(u, "contact: \(String(describing: contact))\nswitchProgress: \(String(describing: switchProgress))")
+        case let .contactDuressSetup(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .contactDuressChanged(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .contactDuressAlert(u, contact, decoyLines): return withUser(u, "contact: \(contact.id)\ndecoyLines: \(decoyLines.count)")
+        case let .duressChatUnlocked(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .duressChatLocked(u, contact): return withUser(u, "contact: \(contact.id)")
         case let .groupMemberSwitch(u, groupInfo, member, switchProgress): return withUser(u, "groupInfo: \(String(describing: groupInfo))\nmember: \(String(describing: member))\nswitchProgress: \(String(describing: switchProgress))")
         case let .contactRatchetSync(u, contact, ratchetSyncProgress): return withUser(u, "contact: \(String(describing: contact))\nratchetSyncProgress: \(String(describing: ratchetSyncProgress))")
         case let .groupMemberRatchetSync(u, groupInfo, member, ratchetSyncProgress): return withUser(u, "groupInfo: \(String(describing: groupInfo))\nmember: \(String(describing: member))\nratchetSyncProgress: \(String(describing: ratchetSyncProgress))")
@@ -2742,4 +2799,25 @@ struct AgentNtfServerStatsData: Codable {
     var _ntfCheckAttempts: Int
     var _ntfDeleted: Int
     var _ntfDelAttempts: Int
+}
+
+struct DuressPhrases: Encodable {
+    var clearWords: [String]
+    var duressWords: String
+}
+
+// A line of the made-up history that the contact's screen shows while they are under duress.
+struct DuressDecoyLine: Decodable, Hashable {
+    var decoySent: Bool
+    var decoyText: String
+    var decoyTs: Date
+}
+
+struct DuressInfo: Decodable, Equatable {
+    var ownPhrasesSet: Bool
+    var contactPhrasesSet: Bool
+    var contactPhrasesChanged: Bool
+    var contactAlert: Bool
+    var chatProtected: Bool
+    var chatLocked: Bool
 }

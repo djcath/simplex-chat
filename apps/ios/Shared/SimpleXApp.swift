@@ -77,6 +77,9 @@ struct SimpleXApp: App {
                         chatModel.contentViewAccessAuthenticated = false
                         // authentication ---
 
+                        // a duress session ends when the app is hidden, before the chat is suspended
+                        if chatModel.chatRunning == true { apiLockAllDuressChatsSync() }
+
                         if CallController.useCallKit() && chatModel.activeCall != nil {
                             CallController.shared.shouldSuspendChat = true
                         } else {
@@ -85,6 +88,7 @@ struct SimpleXApp: App {
                         }
                         NtfManager.shared.setNtfBadgeCount(chatModel.totalUnreadCountForAllUsers())
                     case .active:
+                        DuressLock.shared.start()
                         CallController.shared.shouldSuspendChat = false
                         let appState = AppChatState.shared.value
 

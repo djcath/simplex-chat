@@ -446,6 +446,8 @@ final class ChatModel: ObservableObject {
     @Published var showingTerminal = false
     @Published var terminalItems: [TerminalItem] = []
     @Published var userAddress: UserContactLink?
+    // contacts of the active user who unlocked under duress
+    @Published var duressAlertContactIds: Set<Int64> = []
     @Published var chatItemTTL: ChatItemTTL = .none
     @Published var appOpenUrl: URL?
     @Published var appOpenUrlLater: URL?

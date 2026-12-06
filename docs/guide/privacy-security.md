@@ -53,7 +53,7 @@ Read more in [this post](../../blog/20230103-simplex-chat-v4.4-disappearing-mess
 
 ## Duress code words
 
-On Android and desktop, you can protect a chat with a contact whose security code you verified. Open the contact's info and tap **Code words**, then **Set code words**:
+On iOS, Android and desktop, you can protect a chat with a contact whose security code you verified. Open the contact's info and tap **Code words**, then **Set code words**:
 
 - **Clear phrases**: 1 to 5 short phrases, 2 to 4 words each. Each works once, so agree a few in person and use them in turn.
 - **Duress phrase**: the phrase to use if someone forces you to unlock the chat, or asks you for your code word.
@@ -66,7 +66,7 @@ When your contact is under duress, open their info, tap **Code words**, then **S
 
 If your contact sets new code words, accept them only after checking with them in person: someone holding their phone could have set them.
 
-Code-word chats also lock after a time without use, 15 minutes by default: change it in **Code words**, **Lock after inactivity**. To lock them all at once, for example before handing your phone over, press and hold **Your chats** at the top of the chat list. On desktop you can also right-click it. On desktop, chats lock when you minimize the window, but not when you switch to another window.
+Code-word chats also lock after a time without use, 15 minutes by default: change it in **Code words**, **Lock after inactivity**. To lock them all at once, for example before handing your phone over, press and hold **Your chats** at the top of the chat list (**Chats** on iPhone). On desktop you can also right-click it. On desktop, chats lock when you minimize the window, but not when you switch to another window. On iPhone, turn on **Protect app screen** in Privacy settings, so that the app switcher doesn't show an open chat.
 
 ## Database passphrase
 

@@ -20,6 +20,7 @@
 7. [Context Menu Actions](#7-context-menu-actions)
 8. [Selection Mode](#8-selection-mode)
 9. [Terminal Layout](#9-terminal-layout)
+10. [Duress Code Words](#duress-code-words)
 
 ---
 
@@ -682,6 +683,23 @@ When a relay operator runs `/leave #channel`, the relay sends `x.grp.relay.rejec
 Sole channel owner cannot leave (only delete). Guard: `members.filter({ $0.wrapped.memberRole == .owner && $0.wrapped.groupMemberId != groupInfo.membership.groupMemberId }).count > 0`.
 
 ---
+
+## Duress Code Words
+
+**Source:** [`DuressView.swift`](../../Shared/Views/Chat/DuressView.swift)
+
+The core keeps the whole state of a chat's code words (plans/2026-12-05-duress-code-words.md); the app reads it with `apiGetDuressInfo` and sends commands. The "Code words" row (`duressButton` in [ChatInfoView.swift](../../Shared/Views/Chat/ChatInfoView.swift#L477)) shows only for a verified contact.
+
+| Type or function | Role |
+|---|---|
+| [`DuressView`](../../Shared/Views/Chat/DuressView.swift#L15) | Loads `DuressInfo`, confirms accepting changed phrases and destroying the key |
+| [`DuressLayout`](../../Shared/Views/Chat/DuressView.swift#L84) | Two sections: the user's code words with the chat's lock state and "Lock after inactivity" (`DEFAULT_DURESS_IDLE_LOCK`, default 900 s, 0 is never); the contact's code words with the alert actions |
+| [`validDuressPhrases`](../../Shared/Views/Chat/DuressView.swift#L193) | The core's rules (1 to 5 clear phrases, 2 to 4 words and 8 letters each, all distinct after normalising), to enable Save |
+| [`DuressPhrasesView`](../../Shared/Views/Chat/DuressView.swift#L198) | Clear phrases (secure fields, up to 5) and the duress phrase; Save calls `apiSetDuressPhrases` |
+| [`DuressDecoyView`](../../Shared/Views/Chat/DuressView.swift#L280) | The contact's decoy as the user's side sees it, from `apiGetDuressDecoy` |
+| [`DuressLock`](../../Shared/Views/Chat/DuressView.swift#L335) | Locks a direct chat when `ChatModel.chatId` leaves it (from ChatListView's `onChange`), every chat after the inactivity time without a touch (a recognizer on the key window that never recognizes, installed when the scene becomes active), and every chat on the panic gesture: press and hold "Chats" in `SubsStatusIndicator`, which also dismisses sheets and closes the open chat |
+
+Locking on hiding: [SimpleXApp.swift](../../Shared/SimpleXApp.swift#L81) calls `apiLockAllDuressChatsSync` when the scene enters the background, before the chat is suspended. The alert cue is a faint ring on the contact's picture in [`ChatPreviewView`](../../Shared/Views/ChatList/ChatPreviewView.swift#L35).
 
 ## Source Files
 

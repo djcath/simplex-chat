@@ -78,3 +78,12 @@ Once Restore moves a subscription to another device or profile, the service answ
 
 ---
 
+---
+
+## Duress Code Words
+
+### GAP: The app switcher can show a code-word chat
+**Source:** [Shared/SimpleXApp.swift](../Shared/SimpleXApp.swift)
+Chats lock when the app goes to the background, but iOS takes the app switcher's picture of the screen at that moment, before the locked chat is cleared from the screen. "Protect app screen" in Privacy settings hides that picture.
+
+**REC:** Close an open code-word chat, or cover the screen, when the scene becomes inactive.

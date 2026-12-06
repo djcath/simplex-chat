@@ -746,6 +746,8 @@ private func previewScenes() -> [SnapshotScene] {
         SnapshotScene(DeleteGroupKeepDialog_Previews.self),
         SnapshotScene(DetermineWidth_Previews.self),
         SnapshotScene(DeveloperView_Previews.self),
+        SnapshotScene(DuressDecoyLayout_Previews.self, device: true),
+        SnapshotScene(DuressLayout_Previews.self, device: true),
         SnapshotScene(EmojiItemView_Previews.self, allSizes: true),
         SnapshotScene(FramedCIVoiceView_Previews.self, allSizes: true),
         SnapshotScene(FramedItemView_Deleted_Previews.self, allSizes: true),
