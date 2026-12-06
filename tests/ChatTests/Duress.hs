@@ -253,8 +253,9 @@ testDuressAppFixtures ps = do
         bob <# "alice> silver canoe"
         alice <## "bob: chat unlocked"
       withCCTransaction alice (\db -> DB.query db "SELECT item_status FROM chat_items WHERE item_text = ?" (Only ("silver canoe" :: String))) `shouldEventuallyReturn` [Only ("snd_rcvd ok complete" :: String)]
-      apiFixture "duress/owner" alice [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_get chat @2 count=1", "/_duress info @2"]}
-      lockChat alice
+      -- the apps lock an unlock that comes while the chat is not in front
+      apiFixture "duress/owner" alice [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_get chat @2 count=1", "/_duress info @2", "/_duress lock @2"]}
+      alice <## "bob: chat locked"
       eventsFixture "duress/contact-events" bobEvents $ do
         alice #> "@bob blue whale bay"
         bob <## "alice: duress"

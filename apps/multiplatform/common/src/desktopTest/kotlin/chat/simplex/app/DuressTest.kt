@@ -38,6 +38,7 @@ class DuressTest {
     ChatModel.chatsContext.chats.value.clear()
     ChatModel.chatsContext.chatItems.value.clear()
     ChatModel.chatId.value = null
+    ChatModel.terminalItems.value = listOf()
     ChatModel.currentUser.value = null
     ChatModel.users.clear()
     ChatModel.duressAlertContactIds.value = emptySet()
@@ -45,17 +46,34 @@ class DuressTest {
   }
 
   @Test
-  fun lockClearsTheChatAndUnlockReloadsIt() = recorded("duress/owner-events") { (locked, unlocked) ->
-    commands("duress/owner")
+  fun lockClearsTheChatAndUnlockReloadsTheOpenChat() = recorded("duress/owner-events") { (locked, unlocked) ->
+    // the open chat loads its items as the recorded preview gives them
+    val requested = commands("duress/owner", mapOf("/_get chat @2 initial=" to "/_get chat @2 count=1"))
     val contact = ((locked as API.Result).res as CR.DuressChatLocked).contact
     val item = ChatItem.getSampleData(1, CIDirection.DirectSnd(), previewDate, "the real plan")
     withContext(Dispatchers.Main) {
       ChatModel.chatsContext.addChat(Chat(remoteHostId = null, chatInfo = ChatInfo.Direct(contact), chatItems = listOf(item)))
+      ChatModel.chatId.value = contact.id
+      ChatModel.terminalItems.value = listOf(TerminalItem.cmd(null, CC.ApiGetChats(1)))
     }
     ChatController.processReceivedMsg(locked)
     assertEventually(listOf<String>()) { previewTexts(contact) }
+    assertEquals(listOf(), ChatModel.terminalItems.value)
     ChatController.processReceivedMsg(unlocked)
     assertEventually(listOf("silver canoe")) { previewTexts(contact) }
+    assertFalse(requested.contains("/_duress lock @2"))
+  }
+
+  @Test
+  fun unlockOfAChatNotOpenLocksItAgain() = recorded("duress/owner-events") { (locked, unlocked) ->
+    val requested = commands("duress/owner")
+    val contact = ((locked as API.Result).res as CR.DuressChatLocked).contact
+    withContext(Dispatchers.Main) {
+      ChatModel.chatsContext.addChat(Chat(remoteHostId = null, chatInfo = ChatInfo.Direct(contact), chatItems = listOf()))
+    }
+    ChatController.processReceivedMsg(unlocked)
+    assertEventually(true) { requested.contains("/_duress lock @2") }
+    assertEquals(listOf<String>(), previewTexts(contact))
   }
 
   @Test
@@ -116,9 +134,16 @@ class DuressTest {
     assertNull(ChatModel.chatId.value)
   }
 
-  private fun commands(fixture: String) {
+  // aliases: a command starting with a key gets the recorded response of its value
+  private fun commands(fixture: String, aliases: Map<String, String> = mapOf()): List<String> {
     val responses = Json.parseToJsonElement(fixtureText(fixture)).jsonObject.getValue("commands").jsonObject
-    chatSendCmdRetry = { _, cmd, _ -> responses.getValue(cmd).toString() }
+    val requested = java.util.Collections.synchronizedList(mutableListOf<String>())
+    chatSendCmdRetry = { _, cmd, _ ->
+      requested.add(cmd)
+      val key = aliases.entries.firstOrNull { cmd.startsWith(it.key) }?.value ?: cmd
+      responses.getValue(key).toString()
+    }
+    return requested
   }
 
   private fun previewTexts(contact: Contact): List<String> =

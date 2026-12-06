@@ -3211,10 +3211,22 @@ func processReceivedMsg(_ res: ChatEvent) async {
             await MainActor.run { _ = m.duressAlertContactIds.insert(contact.contactId) }
         }
     case let .duressChatUnlocked(user, contact):
-        if active(user) {
+        DuressLock.shared.unlocked()
+        // an unlock answered while the chat is not in front is locked again at once
+        let inFront = await MainActor.run { m.chatId == contact.id && UIApplication.shared.applicationState == .active }
+        if active(user) && inFront {
             await reloadDirectChat(contact)
+        } else {
+            do {
+                try await apiLockDuressChat(contact.contactId)
+            } catch let error {
+                logger.error("apiLockDuressChat: \(responseError(error))")
+            }
         }
     case let .duressChatLocked(user, contact):
+        // the chat console and the notifications may show the chat's messages
+        await TerminalItems.shared.clear()
+        await NtfManager.shared.removeNotifications(chatId: contact.id)
         if active(user) {
             await MainActor.run { m.clearChat(.direct(contact: contact)) }
         }

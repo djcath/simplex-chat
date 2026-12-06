@@ -278,7 +278,12 @@ fun lockDuressChatsNow() {
 
 object DuressIdle {
   @Volatile var lastActivity: Long = AppLock.elapsedRealtime()
-  fun touch() { lastActivity = AppLock.elapsedRealtime() }
+  // set once the inactivity lock ran, cleared by activity and by an unlock
+  @Volatile var idleLocked = false
+  fun touch() {
+    lastActivity = AppLock.elapsedRealtime()
+    idleLocked = false
+  }
 }
 
 val duressIdleLockOptions = listOf(60, 300, 900, 1800, 0)
@@ -298,15 +303,12 @@ fun Modifier.recordDuressActivity(): Modifier =
 
 // Called once from MainScreen: locks every chat once per period without touches, clicks or keys.
 suspend fun lockDuressChatsWhenIdle() {
-  var locked = false
   while (true) {
     delay(5000)
     val idle = duressIdleExpired(AppLock.elapsedRealtime(), DuressIdle.lastActivity, appPrefs.duressIdleLock.get())
-    if (idle && !locked && chatModel.chatRunning.value == true) {
+    if (idle && !DuressIdle.idleLocked && chatModel.chatRunning.value == true) {
       chatModel.controller.apiLockAllDuressChats(chatModel.remoteHostId())
-      locked = true
-    } else if (!idle) {
-      locked = false
+      DuressIdle.idleLocked = true
     }
   }
 }

@@ -846,7 +846,7 @@
   <string name="duress_clear_phrases">Clear phrases</string>
   <string name="duress_clear_phrase_placeholder">Clear phrase</string>
   <string name="duress_add_clear_phrase">Add a clear phrase</string>
-  <string name="duress_clear_phrases_footer">2 to 4 words each. Each one works once, so agree up to 5 in person and use them in turn. Weave one into your first message after the chat locks.</string>
+  <string name="duress_clear_phrases_footer">2 to 4 words each, up to 5, agreed in person. Any of them unlocks the chat each time: weave one into your first message after the chat locks.</string>
   <string name="duress_duress_phrase">Duress phrase</string>
   <string name="duress_duress_phrase_placeholder">Duress phrase</string>
   <string name="duress_duress_phrase_footer">If you are forced to unlock, use this phrase: %s is warned, and your screen shows a made-up history. If you are asked for your code word, give this one.</string>

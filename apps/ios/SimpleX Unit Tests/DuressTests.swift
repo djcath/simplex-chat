@@ -11,7 +11,7 @@ final class DuressTests: RecordedAPITestCase {
     }
 
     @MainActor
-    func testLockClearsTheChatAndUnlockReloadsItsPreview() async throws {
+    func testLockClearsTheChatAndAnUnlockWhileItIsNotOpenLocksItAgain() async throws {
         try recorded("duress/owner")
         let events = try recordedEvents("duress/owner-events")
         let contact = try duressContact(events[0])
@@ -19,7 +19,7 @@ final class DuressTests: RecordedAPITestCase {
         await processReceivedMsg(events[0])
         XCTAssertEqual(ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text), [])
         await processReceivedMsg(events[1])
-        XCTAssertEqual(ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text), ["silver canoe"])
+        XCTAssertEqual(ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text), [])
     }
 
     @MainActor
@@ -34,6 +34,7 @@ final class DuressTests: RecordedAPITestCase {
         XCTAssertEqual(ChatModel.shared.im.reversedChatItems.count, 0)
         await processReceivedMsg(events[1])
         try await assertRequested { $0.hasPrefix("/_get chat @2 initial=") }
+        XCTAssertEqual(ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text), ["silver canoe"])
     }
 
     @MainActor

@@ -21,6 +21,12 @@ actor TerminalItems {
         terminalItems
     }
 
+    // a locked code-word chat leaves no messages in the chat console
+    func clear() async {
+        terminalItems = []
+        await MainActor.run { ChatModel.shared.terminalItems = [] }
+    }
+
     func add(_ item: TerminalItem) async {
         addTermItem(&terminalItems, item)
         let m = ChatModel.shared

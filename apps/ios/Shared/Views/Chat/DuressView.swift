@@ -221,7 +221,7 @@ struct DuressPhrasesView: View {
             } header: {
                 Text("Clear phrases").foregroundColor(theme.colors.secondary)
             } footer: {
-                Text("2 to 4 words each. Each one works once, so agree up to 5 in person and use them in turn. Weave one into your first message after the chat locks.")
+                Text("2 to 4 words each, up to 5, agreed in person. Any of them unlocks the chat each time: weave one into your first message after the chat locks.")
                     .foregroundColor(theme.colors.secondary)
             }
 
@@ -350,6 +350,10 @@ final class DuressLock: NSObject, UIGestureRecognizerDelegate {
         } else {
             nil
         }
+    }
+
+    func unlocked() {
+        idleLocked = false
     }
 
     func touched() {

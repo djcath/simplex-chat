@@ -12,8 +12,10 @@ shows the contact a private alert cue.
   which phrase is real, test guesses, or read the real history. The device holds
   no data derived from the user's phrases, and both history keys are wrapped to
   the contact's duress key, so the device alone opens neither vault.
-- Adversary who logged an earlier clear phrase (spyware): clear phrases are
-  single-use; the duress phrase is not consumed.
+- Adversary who logged an earlier clear phrase (spyware): out of scope since the
+  review of 2026-12-06. Clear phrases can be used again, by choice: single-use
+  phrases ran out after a few sessions, and every unlock after that alerted the
+  contact falsely. The user can set new phrases, accepted in person.
 - Adversary with the contact's database: gets salted Argon2id hashes and can
   brute-force weak phrases. Phrases need 2 to 4 words and 8 or more letters.
 - Relays: see only ratchet-encrypted messages, as for any other event.
@@ -27,13 +29,17 @@ shows the contact a private alert cue.
   - `wrapVaultKeys`: wraps the real and decoy vault keys once, when both setups
     are exchanged, to the contact's X25519 duress key (ephemeral DH,
     HKDF-SHA256, ChaCha20-Poly1305). The device then holds neither key at rest.
-  - `sealVaults` / `resealVault` / `openVault`: two vaults of one length, in
-    random order. A session re-seals only the vault its key opens, then both are
-    extended with random filler to one length, so a duress session never needs
-    the real key and sizes never show which vault is in use.
+  - `sealVaults` / `resealVault` / `openVault`: two vaults in random order, each
+    always 4 MiB, padded inside the ciphertext, so a key that opens one vault
+    finds the whole blob in use and learns nothing of the other's size. A session
+    re-seals only the vault its key opens, so a duress session never needs the
+    real key.
   - `checkPhrase` / `answerUnlock`: the contact's device scans the first 24
-    words; the duress phrase wins over a clear phrase; a matched clear phrase is
-    consumed; every outcome returns a 32-byte key.
+    words, after NFKC normalisation; the duress phrase wins over a clear phrase;
+    every outcome returns a 32-byte key. A setup that does not keep the apps'
+    limits (1 to 5 clear phrases of 2 to 4 words, 16-byte salt) is refused, so a
+    message costs a bounded number of hashes; a contact key that gives an
+    all-zero shared secret is refused.
 - Migration `20261205_contact_duress` (SQLite and Postgres, schema dumps updated).
 - `Simplex.Chat.Store.Duress` and `Simplex.Chat.Library.Duress`: setup,
   lock, unlock and answer.
@@ -62,19 +68,25 @@ shows the contact a private alert cue.
 | `/_duress alerts <userId>` | the contacts under duress, for the apps' alert cue after a restart |
 | `/_duress lock all <userId>` | locks every unlocked chat: apps call it on background, screen off or panic |
 
-- History storage: on lock, in one transaction, the contact's chat items (all but
-  the chat banner) are written to the vault the session opened, as their stored
-  columns with any file record, and deleted with their message records and
-  reactions. On unlock, the opened vault's items are inserted again with their
-  original times, so they sort before items received while the chat was locked.
-  Edit history is not kept. Where the apps keep files in a files folder, each
-  complete file of the chat is sealed before the transaction: a file saved
-  without local encryption is encrypted with a new key to a random name, and a
-  locally encrypted one is renamed to a random name; its record in the vault
-  carries the new name and key. A plain original is deleted only once the lock
-  is stored, and a failed lock undoes the sealing. A file still being sent or
-  received is not sealed. Deleted originals may remain recoverable from flash
-  storage by forensic tools, which local file encryption (on by default) avoids.
+- History storage: on lock, in one transaction, the newest of the contact's chat
+  items (all but the chat banner) that fit a vault are written to the vault the
+  session opened, as their stored columns, timers, deletion marks and quotes
+  included, and all of them are deleted with their message records and
+  reactions: older items are lost. Complete files of up to 255 KiB (images and
+  voice messages as the apps send them) go into the vault with their content,
+  newest first while they fit; an item that does not fit with its file is kept
+  without it. Once the lock is stored, every file of the chat is deleted from the
+  files folder, so no file of a locked chat stays on the device. On unlock, the
+  opened vault's items are inserted again with their original times, except
+  disappearing messages whose time has passed, and kept files are written back
+  encrypted with a new key under a random name. Edit history is not kept.
+  Deleted files may remain recoverable from flash storage by forensic tools,
+  which local file encryption (on by default) avoids.
+- Unlock keys: a key that arrives more than 5 minutes after the unlock opens
+  nothing, and the next message sends the unlock again; the apps lock at once a
+  chat unlocked while it is not open in front. Chats of every profile lock on
+  hiding the app, inactivity and the panic gesture, and when the chat starts,
+  after a crash or a forced stop.
 - Decoy history (`Simplex.Chat.Duress.Decoy`): when the vaults are made, the only
   time the device holds the decoy key, the decoy vault is filled with small talk
   generated from a random seed that is used once and not kept. Each chat gets its
@@ -83,12 +95,14 @@ shows the contact a private alert cue.
   the chat's messages so far (12 to 300), in exchanges placed on the days and at
   the times the chat is active, never before the contact was made (a decoy older
   than the contact would give itself away; a new contact gets little or none). Each item is
-  stored as a delivered or read text message with a fresh shared message ID.
+  stored as a delivered or read text message with a fresh shared message ID in
+  the form of real ones (base64 of 12 random bytes), marked viewed as real read
+  messages are.
   Limits: the grammar ships with the app, so someone who knows the app can learn
   to recognise its lines; short replies ("yeah", "ok") are common to many chats,
-  as in real ones; and the decoy does not grow after setup, while the real
-  history does (vault sizes stay equal, but a long friendship with a short decoy
-  can look odd).
+  as in real ones; the decoy is English, text-only and does not grow after setup,
+  while the real history does (vault sizes stay equal, but a long friendship with
+  a short decoy can look odd).
 - Contact's side under duress: when the vaults are made, the contact gets the
   decoy (compressed, oldest lines dropped to fit one message) sealed under the
   decoy key, in `x.duress.decoy`. Their device cannot open it until it unwraps
@@ -109,3 +123,23 @@ shows the contact a private alert cue.
    on), session lock on background, screen off, idle timeout and panic gesture,
    covert mode, alert cue.
 3. Tamarin model of setup, lock and unlock; external audit before release.
+
+## Security review, 2026-12-06
+
+An independent review found the decoy could be told from the real history and the
+real history could stay open unattended. Fixed: fixed-size vaults; decoy shared
+message IDs and read flags; files kept in the vault or deleted; late unlock keys;
+lock on start and for every profile; the chat console and notifications cleared on
+lock; timers, deletions and quotes kept; setups and contact keys checked; NFKC.
+Open:
+- The decoy is English, text-only, and stops growing after setup.
+- A contact who changes their key (only after destroying the previous one) resets
+  this user's hidden history to empty.
+- A file still being sent or received when the chat locks can be written after the
+  lock, outside any vault.
+- The contact's device can open the decoy copy at any time: code, not
+  cryptography, keeps it closed until a duress unlock.
+- Unlock answers are not rate-limited: a malicious contact can make the device
+  compute up to about 70 Argon2id hashes per message.
+- Messages deleted or edited by the contact while the chat is locked are not
+  applied to the vault.

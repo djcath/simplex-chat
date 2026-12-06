@@ -30,6 +30,7 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.badges.BadgeStore
 import chat.simplex.common.views.badges.BadgeStoreError
 import chat.simplex.common.views.call.*
+import chat.simplex.common.views.chat.DuressIdle
 import chat.simplex.common.views.chat.item.contentModerationPostLink
 import chat.simplex.common.views.chat.item.openBrowserAlert
 import chat.simplex.common.views.chat.item.showContentBlockedAlert
@@ -3082,14 +3083,21 @@ object ChatController {
         }
       }
       is CR.DuressChatLocked -> {
-        if (active(r.user)) {
-          withContext(Dispatchers.Main) {
-            chatModel.chatsContext.clearChat(rhId, ChatInfo.Direct(r.contact))
-          }
+        // the chat console and the notifications may show the chat's messages
+        ntfManager.cancelNotificationsForChat(r.contact.id)
+        withContext(Dispatchers.Main) {
+          chatModel.terminalItems.value = listOf()
+          if (active(r.user)) chatModel.chatsContext.clearChat(rhId, ChatInfo.Direct(r.contact))
         }
       }
       is CR.DuressChatUnlocked -> {
-        if (active(r.user)) reloadDirectChat(rhId, r.contact)
+        DuressIdle.idleLocked = false
+        // an unlock answered while the chat is not in front is locked again at once
+        if (!active(r.user) || chatModel.chatId.value != r.contact.id || (appPlatform.isAndroid && !isAppVisibleAndFocused())) {
+          apiLockDuressChat(rhId, r.contact.contactId)
+        } else {
+          reloadDirectChat(rhId, r.contact)
+        }
       }
       is CR.ContactDeletedByContact -> {
         if (active(r.user) && r.contact.directOrUsed) {
