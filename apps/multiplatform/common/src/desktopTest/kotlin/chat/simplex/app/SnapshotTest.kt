@@ -86,7 +86,6 @@ private val previewScenes = listOf(
   SnapshotScene("ComposeVoiceView.PreviewComposeAudioView") { PreviewComposeAudioView() },
   SnapshotScene("ContextItemView.PreviewContextItemView") { PreviewContextItemView() },
   SnapshotScene("DuressView.PreviewDuressLayout") { chat.simplex.common.views.chat.PreviewDuressLayout() },
-  SnapshotScene("DuressView.PreviewDuressDecoyLayout") { chat.simplex.common.views.chat.PreviewDuressDecoyLayout() },
   SnapshotScene("SendMsgView.PreviewSendMsgView") { PreviewSendMsgView() },
   SnapshotScene("SendMsgView.PreviewSendMsgViewEditing") { PreviewSendMsgViewEditing() },
   SnapshotScene("SendMsgView.PreviewSendMsgViewInProgress") { PreviewSendMsgViewInProgress() },

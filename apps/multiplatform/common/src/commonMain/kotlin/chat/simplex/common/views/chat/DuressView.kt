@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import chat.simplex.common.AppLock
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
@@ -38,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.Clock
 
 // Duress code words of a direct chat: the core keeps both sides' state; this screen reads it and
 // sends the commands. Spec: spec/client/chat-view.md#11-duress-code-words
@@ -77,9 +79,7 @@ fun DuressView(rhId: Long?, contact: Contact, close: () -> Unit) {
       requestCheck = {
         withBGApi { chatModel.controller.apiRequestDuressCheck(rhId, contact.contactId) }
       },
-      showDecoy = {
-        ModalManager.end.showModalCloseable { DuressDecoyView(rhId, contact) }
-      },
+      answerUnlock = { showDuressDecisionAlert(rhId, contact) { reload() } },
       clearAlert = {
         withBGApi {
           if (chatModel.controller.apiClearDuressAlert(rhId, contact.contactId)) {
@@ -111,7 +111,7 @@ private fun DuressLayout(
   lockChat: () -> Unit,
   acceptPhrases: () -> Unit,
   requestCheck: () -> Unit,
-  showDecoy: () -> Unit,
+  answerUnlock: () -> Unit,
   clearAlert: () -> Unit,
   burnKey: () -> Unit,
   idleLock: State<Int> = remember { appPrefs.duressIdleLock.state },
@@ -144,8 +144,10 @@ private fun DuressLayout(
     SectionDividerSpaced()
 
     SectionView(String.format(stringResource(MR.strings.duress_their_code_words), contact.displayName).uppercase()) {
+      if (info?.contactUnlockPending == true) {
+        SettingsActionItem(painterResource(MR.images.ic_lock_open_right), stringResource(MR.strings.duress_answer_unlock), click = answerUnlock, iconColor = WarningOrange)
+      }
       if (alert) {
-        SettingsActionItem(painterResource(MR.images.ic_visibility), stringResource(MR.strings.duress_show_their_screen), click = showDecoy, iconColor = WarningOrange)
         SettingsActionItem(painterResource(MR.images.ic_check), stringResource(MR.strings.duress_clear_warning), click = clearAlert)
       }
       if (info?.contactPhrasesChanged == true) {
@@ -174,7 +176,7 @@ fun duressPhraseWords(phrase: String): List<String> =
 
 fun validDuressPhrase(phrase: String): Boolean {
   val words = duressPhraseWords(phrase)
-  return words.size in 2..4 && words.sumOf { it.length } >= 8
+  return words.size == 1 && words[0].length >= 4
 }
 
 fun validDuressPhrases(clear: List<String>, duress: String): Boolean {
@@ -226,42 +228,80 @@ fun DuressPhrasesView(rhId: Long?, contact: Contact, change: Boolean, done: () -
   }
 }
 
-@Composable
-fun DuressDecoyView(rhId: Long?, contact: Contact) {
-  val lines = remember { mutableStateOf<List<DuressDecoyLine>?>(null) }
-  LaunchedEffect(Unit) { lines.value = chatModel.controller.apiGetDuressDecoy(rhId, contact.contactId) }
-  DuressDecoyLayout(contact.displayName, lines.value)
+// The contact used the duress word, or this user chose the made-up history for them: this chat now shows it.
+fun showDuressAlert(contact: Contact) {
+  AlertManager.shared.showAlertMsg(
+    String.format(generalGetString(MR.strings.duress_alert_title), contact.displayName),
+    generalGetString(MR.strings.duress_alert_desc)
+  )
+}
+
+// The contact unlocked without a code word: this user chooses which history their chat opens.
+// Without an answer the chat stays locked; it can be answered later in the code words screen.
+fun showDuressDecisionAlert(rhId: Long?, contact: Contact, answered: () -> Unit = {}) {
+  fun answer(real: Boolean) {
+    AlertManager.shared.hideAlert()
+    withBGApi { if (chatModel.controller.apiAnswerDuressUnlock(rhId, contact.contactId, real)) withContext(Dispatchers.Main) { answered() } }
+  }
+  AlertManager.shared.showAlertDialogButtonsColumn(
+    title = String.format(generalGetString(MR.strings.duress_no_word_title), contact.displayName),
+    text = generalGetString(MR.strings.duress_no_word_desc),
+    parseHtml = false
+  ) {
+    Column {
+      SectionItemView({ answer(true) }) {
+        Text(generalGetString(MR.strings.duress_no_word_real), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.primary)
+      }
+      SectionItemView({ answer(false) }) {
+        Text(generalGetString(MR.strings.duress_no_word_fake), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = WarningOrange)
+      }
+      SectionItemView({ AlertManager.shared.hideAlert() }) {
+        Text(generalGetString(MR.strings.duress_no_word_later), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colors.secondary)
+      }
+    }
+  }
+}
+
+// Offered when a new contact connects: verify the security code, then set code words.
+fun offerDuressSetup(rhId: Long?, contact: Contact) {
+  AlertManager.shared.showAlertDialog(
+    title = String.format(generalGetString(MR.strings.duress_setup_offer_title), contact.displayName),
+    text = generalGetString(MR.strings.duress_setup_offer_desc),
+    confirmText = generalGetString(MR.strings.duress_setup_offer_confirm),
+    dismissText = generalGetString(MR.strings.duress_no_word_later),
+    onConfirm = { ModalManager.end.showModalCloseable { close -> DuressSetupView(rhId, contact, close) } },
+    parseHtml = false
+  )
 }
 
 @Composable
-private fun DuressDecoyLayout(name: String, lines: List<DuressDecoyLine>?) {
-  ColumnWithScrollBar {
-    AppBarTitle(stringResource(MR.strings.duress_their_screen))
-    SectionTextFooter(String.format(stringResource(MR.strings.duress_their_screen_footer), name))
-    SectionDividerSpaced()
-    if (lines != null && lines.isEmpty()) {
-      SectionItemView {
-        Text(stringResource(MR.strings.duress_their_screen_empty), color = MaterialTheme.colors.secondary)
-      }
+fun DuressSetupView(rhId: Long?, contact: Contact, close: () -> Unit) {
+  val ct = remember { derivedStateOf { (chatModel.getContactChat(contact.contactId)?.chatInfo as? ChatInfo.Direct)?.contact ?: contact } }
+  val code = remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(Unit) { code.value = chatModel.controller.apiGetContactCode(rhId, contact.contactId)?.second }
+  if (ct.value.verified) {
+    DuressPhrasesView(rhId, ct.value, change = false, done = close)
+  } else {
+    Column {
+      VerifyCodeView(
+        ct.value.displayName,
+        code.value,
+        connectionVerified = false,
+        verify = { newCode ->
+          chatModel.controller.apiVerifyContact(rhId, contact.contactId, newCode)?.also { (verified, existingCode) ->
+            withContext(Dispatchers.Main) {
+              chatModel.chatsContext.updateContact(
+                rhId,
+                ct.value.copy(activeConn = ct.value.activeConn?.copy(connectionCode = if (verified) SecurityCode(existingCode, Clock.System.now()) else null))
+              )
+            }
+          }
+        },
+        close = {},
+        verifyDescription = MR.strings.to_verify_compare
+      )
+      SectionTextFooter(String.format(stringResource(MR.strings.duress_setup_verify_footer), ct.value.displayName))
     }
-    lines?.forEach { line ->
-      Row(
-        Modifier.fillMaxWidth().padding(horizontal = DEFAULT_PADDING, vertical = 2.dp),
-        horizontalArrangement = if (line.decoySent) Arrangement.End else Arrangement.Start
-      ) {
-        Text(
-          line.decoyText,
-          Modifier
-            .widthIn(max = 280.dp)
-            .background(
-              if (line.decoySent) MaterialTheme.colors.primary.copy(alpha = 0.15f) else MaterialTheme.colors.secondary.copy(alpha = 0.15f),
-              RoundedCornerShape(12.dp)
-            )
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-        )
-      }
-    }
-    SectionBottomSpacer()
   }
 }
 
@@ -333,24 +373,9 @@ fun PreviewDuressLayout() {
   SimpleXTheme {
     DuressLayout(
       Contact.sampleData,
-      DuressInfo(ownPhrasesSet = true, contactPhrasesSet = true, contactPhrasesChanged = true, contactAlert = true, chatProtected = true, chatLocked = false),
+      DuressInfo(ownPhrasesSet = true, contactPhrasesSet = true, contactPhrasesChanged = true, contactAlert = true, chatProtected = true, chatLocked = false, contactUnlockPending = true),
       alert = true,
-      setPhrases = {}, lockChat = {}, acceptPhrases = {}, requestCheck = {}, showDecoy = {}, clearAlert = {}, burnKey = {}
-    )
-  }
-}
-
-@Preview
-@Composable
-fun PreviewDuressDecoyLayout() {
-  SimpleXTheme {
-    DuressDecoyLayout(
-      Contact.sampleData.displayName,
-      listOf(
-        DuressDecoyLine(decoySent = false, decoyText = "still on for tonight?", decoyTs = previewDate),
-        DuressDecoyLine(decoySent = true, decoyText = "yep, tonight works", decoyTs = previewDate),
-        DuressDecoyLine(decoySent = false, decoyText = "see you then", decoyTs = previewDate)
-      )
+      setPhrases = {}, lockChat = {}, acceptPhrases = {}, requestCheck = {}, answerUnlock = {}, clearAlert = {}, burnKey = {}
     )
   }
 }

@@ -52,6 +52,7 @@ import Simplex.Chat.Controller
 import Simplex.Chat.Delivery
 import Simplex.Chat.Files (getChatTempDirectory, safeFileNameStr)
 import Simplex.Chat.Library.Duress (answerDuressUnlock, lockDuressChat, receiveDuressDecoy, receiveDuressKey, receiveDuressSetup, receiveDuressUnlock)
+import Simplex.Chat.Store.Duress (deleteDuressKeyMessage)
 import Simplex.Chat.Library.Internal
 import Simplex.Chat.Markdown (ParsedMarkdown (..))
 import Simplex.Chat.Web (channelContentChanged, channelProfileUpdated, channelRemoved)
@@ -594,7 +595,7 @@ processAgentMessageConn cxt user@User {userId} entity gks_ corrId agentConnId ag
               (conn'', msg@RcvMessage {chatMsgEvent = ACME _ event}) <- saveDirectRcvMSG conn' msgMeta chatMsg
               let ct'' = ct' {activeConn = Just conn''} :: Contact
               case event of
-                XMsgNew mc -> (answerDuressUnlock user ct'' mc `catchAllErrors` (\e -> eToView e $> mc)) >>= \mc' -> newContentMessage ct'' mc' msg msgMeta
+                XMsgNew mc -> (answerDuressUnlock user ct'' msg mc `catchAllErrors` (\e -> eToView e $> mc)) >>= \mc' -> newContentMessage ct'' mc' msg msgMeta
                 XMsgFileDescr sharedMsgId fileDescr fileExpires fileBadge -> messageFileDescription ct'' sharedMsgId fileDescr fileExpires fileBadge
                 XMsgUpdate sharedMsgId mContent _ ttl live _msgScope _ priority_ _ -> messageUpdate ct'' sharedMsgId mContent msg msgMeta ttl live priority_
                 XMsgDel sharedMsgId _ _ _ -> messageDelete ct'' sharedMsgId msg msgMeta
@@ -611,7 +612,10 @@ processAgentMessageConn cxt user@User {userId} entity gks_ corrId agentConnId ag
                 XInfoProbeOk probe -> xInfoProbeOk (COMContact ct'') probe
                 XDuressSetup setup -> receiveDuressSetup user ct'' setup
                 XDuressUnlock wrappedKeys -> receiveDuressUnlock user ct'' wrappedKeys
-                XDuressKey vaultKey -> receiveDuressKey user ct'' vaultKey
+                XDuressKey vaultKey additions -> do
+                  receiveDuressKey user ct'' vaultKey additions
+                  -- the key and its lines are not kept in the message record
+                  withStore' $ \db -> deleteDuressKeyMessage db msg
                 XDuressCheck -> lockDuressChat user ct''
                 XDuressDecoy decoy -> receiveDuressDecoy user ct'' decoy
                 XCallInv callId invitation -> xCallInv ct'' callId invitation msg msgMeta

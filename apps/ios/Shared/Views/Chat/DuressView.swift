@@ -29,6 +29,7 @@ struct DuressView: View {
             lockChat: { run { try await apiLockDuressChat(contact.contactId) } },
             acceptPhrases: { showAcceptAlert = true },
             requestCheck: { run { try await apiRequestDuressCheck(contact.contactId) } },
+            answerUnlock: { showDuressDecisionAlert(contact, answered: reload) },
             clearAlert: {
                 run {
                     try await apiClearDuressAlert(contact.contactId)
@@ -91,6 +92,7 @@ struct DuressLayout: View {
     var lockChat: () -> Void
     var acceptPhrases: () -> Void
     var requestCheck: () -> Void
+    var answerUnlock: () -> Void
     var clearAlert: () -> Void
     var burnKey: () -> Void
 
@@ -127,7 +129,7 @@ struct DuressLayout: View {
                 Text("Your code words").foregroundColor(theme.colors.secondary)
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("The chat locks when you leave it or the app. Its history stays on this device, sealed, and only \(contact.displayName)'s device can return the key: put a clear phrase in your first message to get your real history back. The duress phrase, or anything else, opens a made-up history and quietly warns them.")
+                    Text("The chat locks when you leave it or the app. Its history stays on this device, sealed, and only \(contact.displayName)'s device can return the key: start your first message with a clear word to get your real history back. The duress word opens a made-up history on both phones and warns them; with no code word they choose which history you get.")
                     if info?.ownPhrasesSet == true {
                         Text("To lock every code-word chat at once, press and hold \"Chats\" at the top of the chat list.")
                     }
@@ -136,13 +138,12 @@ struct DuressLayout: View {
             }
 
             Section {
-                if alert {
-                    NavigationLink {
-                        DuressDecoyView(contact: contact)
-                            .modifier(ThemedBackground(grouped: true))
-                    } label: {
-                        Label("Show what their screen shows", systemImage: "eye").foregroundColor(.orange)
+                if info?.contactUnlockPending == true {
+                    Button(action: answerUnlock) {
+                        Label("Answer their unlock", systemImage: "lock.open").foregroundColor(.orange)
                     }
+                }
+                if alert {
                     Button(action: clearAlert) {
                         Label("Clear warning", systemImage: "checkmark")
                     }
@@ -165,7 +166,7 @@ struct DuressLayout: View {
             } header: {
                 Text("\(contact.displayName)'s code words").foregroundColor(theme.colors.secondary)
             } footer: {
-                Text("If they unlock with the duress phrase, a wrong phrase or none, their contact picture gets a faint ring in your chat list. Talk only about what their screen shows.")
+                Text("If they unlock with the duress word, you are warned and this chat shows their made-up history until they next unlock with a clear word. Talk only about what it shows.")
                     .foregroundColor(theme.colors.secondary)
             }
         }
@@ -187,7 +188,7 @@ func duressPhraseWords(_ phrase: String) -> [String] {
 
 func validDuressPhrase(_ phrase: String) -> Bool {
     let words = duressPhraseWords(phrase)
-    return (2...4).contains(words.count) && words.reduce(0) { $0 + $1.count } >= 8
+    return words.count == 1 && words[0].count >= 4
 }
 
 func validDuressPhrases(_ clear: [String], _ duress: String) -> Bool {
@@ -209,28 +210,28 @@ struct DuressPhrasesView: View {
         List {
             Section {
                 ForEach(clear.indices, id: \.self) { i in
-                    phraseField("Clear phrase", $clear[i])
+                    phraseField("Clear word", $clear[i])
                 }
                 if clear.count < 5 {
                     Button {
                         clear.append("")
                     } label: {
-                        Label("Add a clear phrase", systemImage: "plus")
+                        Label("Add a clear word", systemImage: "plus")
                     }
                 }
             } header: {
-                Text("Clear phrases").foregroundColor(theme.colors.secondary)
+                Text("Clear words").foregroundColor(theme.colors.secondary)
             } footer: {
-                Text("2 to 4 words each, up to 5, agreed in person. Any of them unlocks the chat each time: weave one into your first message after the chat locks.")
+                Text("One word each, 4 letters or more, up to 5, agreed in person. Any of them unlocks the chat each time: start your first message after the chat locks with it, alone or in a sentence.")
                     .foregroundColor(theme.colors.secondary)
             }
 
             Section {
-                phraseField("Duress phrase", $duress)
+                phraseField("Duress word", $duress)
             } header: {
-                Text("Duress phrase").foregroundColor(theme.colors.secondary)
+                Text("Duress word").foregroundColor(theme.colors.secondary)
             } footer: {
-                Text("If you are forced to unlock, use this phrase: \(contact.displayName) is warned, and your screen shows a made-up history. If you are asked for your code word, give this one.")
+                Text("If you are forced to unlock, start your message with this word: \(contact.displayName) is warned, and both chats show a made-up history. If you are asked for your code word, give this one.")
                     .foregroundColor(theme.colors.secondary)
             }
 
@@ -242,7 +243,7 @@ struct DuressPhrasesView: View {
                 }
                 .disabled(saving || !validDuressPhrases(clear, duress))
             } footer: {
-                Text("Your phrases are sent to your contact's device as salted hashes and are not kept on this device.")
+                Text("Your words are sent to your contact's device as salted hashes and are not kept on this device.")
                     .foregroundColor(theme.colors.secondary)
             }
         }
@@ -277,56 +278,101 @@ struct DuressPhrasesView: View {
     }
 }
 
-struct DuressDecoyView: View {
-    var contact: Contact
-    @State private var lines: [DuressDecoyLine]?
-
-    var body: some View {
-        DuressDecoyLayout(name: contact.displayName, lines: lines)
-            .task {
-                do {
-                    let l = try await apiGetDuressDecoy(contact.contactId)
-                    await MainActor.run { lines = l }
-                } catch let error {
-                    logger.error("apiGetDuressDecoy: \(responseError(error))")
-                }
-            }
-    }
+// The contact used the duress word, or this user chose the made-up history for them: this chat now shows it.
+func showDuressAlert(_ contact: Contact) {
+    showAlert(
+        String.localizedStringWithFormat(NSLocalizedString("%@ used the duress word", comment: "alert title"), contact.displayName),
+        message: NSLocalizedString("They may be forced to unlock. Your chat with them now shows their made-up history until they next unlock with a clear word. Talk only about what it shows, and don't mention this warning.", comment: "alert message")
+    )
 }
 
-struct DuressDecoyLayout: View {
-    @EnvironmentObject var theme: AppTheme
-    var name: String
-    var lines: [DuressDecoyLine]?
-
-    var body: some View {
-        List {
-            Section {
-                if let lines, lines.isEmpty {
-                    Text("Their made-up history is empty: the chat was new when they set code words.")
-                        .foregroundColor(theme.colors.secondary)
-                }
-                ForEach(Array((lines ?? []).enumerated()), id: \.offset) { _, line in
-                    HStack {
-                        if line.decoySent { Spacer(minLength: 48) }
-                        Text(line.decoyText)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill((line.decoySent ? theme.colors.primary : theme.colors.secondary).opacity(0.15))
-                            )
-                        if !line.decoySent { Spacer(minLength: 48) }
-                    }
-                    .listRowSeparator(.hidden)
-                }
-            } footer: {
-                Text("This made-up history is what \(name)'s screen shows. Refer only to it, and say nothing else.")
-                    .foregroundColor(theme.colors.secondary)
+// The contact unlocked without a code word: this user chooses which history their chat opens.
+// Without an answer the chat stays locked; it can be answered later in the code words screen.
+func showDuressDecisionAlert(_ contact: Contact, answered: @escaping () -> Void = {}) {
+    func answer(_ real: Bool) {
+        Task {
+            do {
+                try await apiAnswerDuressUnlock(contact.contactId, realHistory: real)
+                await MainActor.run { answered() }
+            } catch let error {
+                logger.error("apiAnswerDuressUnlock: \(responseError(error))")
             }
         }
-        .navigationTitle("Their screen")
-        .navigationBarTitleDisplayMode(.large)
+    }
+    showAlert(
+        String.localizedStringWithFormat(NSLocalizedString("%@ unlocked without a code word", comment: "alert title"), contact.displayName),
+        message: NSLocalizedString("Choose which history their chat opens. If they may not be safe, choose the made-up history: both chats show it, as for the duress word. The chat stays locked until you choose or they send a clear word.", comment: "alert message"),
+        actions: {[
+            UIAlertAction(title: NSLocalizedString("Unlock real history", comment: "alert action"), style: .default) { _ in answer(true) },
+            UIAlertAction(title: NSLocalizedString("Show made-up history", comment: "alert action"), style: .destructive) { _ in answer(false) },
+            UIAlertAction(title: NSLocalizedString("Decide later", comment: "alert action"), style: .cancel)
+        ]}
+    )
+}
+
+// Offered when a new contact connects: verify the security code, then set code words.
+func offerDuressSetup(_ contact: Contact) {
+    showAlert(
+        String.localizedStringWithFormat(NSLocalizedString("Set up code words with %@?", comment: "alert title"), contact.displayName),
+        message: NSLocalizedString("Code words protect this chat if your phone is taken. Do it together, in person: first verify the security code, then choose your words.", comment: "alert message"),
+        actions: {[
+            UIAlertAction(title: NSLocalizedString("Set up", comment: "alert action"), style: .default) { _ in
+                let sheet = UIHostingController(rootView: NavigationView { DuressSetupView(contact: contact) }.environmentObject(AppTheme.shared))
+                getTopViewController()?.present(sheet, animated: true)
+            },
+            UIAlertAction(title: NSLocalizedString("Later", comment: "alert action"), style: .cancel)
+        ]}
+    )
+}
+
+struct DuressSetupView: View {
+    @Environment(\.dismiss) var dismiss: DismissAction
+    @EnvironmentObject var theme: AppTheme
+    @State var contact: Contact
+    @State private var code: String?
+
+    var body: some View {
+        Group {
+            if contact.verified {
+                DuressPhrasesView(contact: contact, change: false, done: {})
+            } else if let code {
+                VStack {
+                    VerifyCodeView(
+                        displayName: contact.displayName,
+                        connectionCode: code,
+                        connectionVerified: false,
+                        verify: { newCode in
+                            if let r = apiVerifyContact(contact.contactId, connectionCode: newCode) {
+                                let (verified, existingCode) = r
+                                if verified {
+                                    contact.activeConn?.connectionCode = SecurityCode(securityCode: existingCode, verifiedAt: .now)
+                                    let ct = contact
+                                    DispatchQueue.main.async { ChatModel.shared.updateContact(ct) }
+                                }
+                                return r
+                            }
+                            return nil
+                        }
+                    )
+                    Text("Step 1 of 2: compare the security code with \(contact.displayName) in person. Code words can be set only for a verified contact.")
+                        .font(.footnote)
+                        .foregroundColor(theme.colors.secondary)
+                        .padding()
+                }
+                .navigationTitle("Security code")
+            } else {
+                ProgressView()
+            }
+        }
+        .modifier(ThemedBackground(grouped: true))
+        .task {
+            do {
+                let (_, c) = try await apiGetContactCode(contact.contactId)
+                await MainActor.run { code = c }
+            } catch let error {
+                logger.error("apiGetContactCode: \(responseError(error))")
+            }
+        }
     }
 }
 
@@ -432,24 +478,10 @@ struct DuressLayout_Previews: PreviewProvider {
         NavigationView {
             DuressLayout(
                 contact: Contact.sampleData,
-                info: DuressInfo(ownPhrasesSet: true, contactPhrasesSet: true, contactPhrasesChanged: true, contactAlert: true, chatProtected: true, chatLocked: false),
+                info: DuressInfo(ownPhrasesSet: true, contactPhrasesSet: true, contactPhrasesChanged: true, contactAlert: true, chatProtected: true, chatLocked: false, contactUnlockPending: true),
                 alert: true,
-                reload: {}, lockChat: {}, acceptPhrases: {}, requestCheck: {}, clearAlert: {}, burnKey: {}
+                reload: {}, lockChat: {}, acceptPhrases: {}, requestCheck: {}, answerUnlock: {}, clearAlert: {}, burnKey: {}
             )
-        }
-        .environmentObject(CurrentColors.toAppTheme())
-    }
-}
-
-struct DuressDecoyLayout_Previews: PreviewProvider {
-    static var previews: some View {
-        NavigationView {
-            DuressDecoyLayout(name: "alice", lines: [
-                DuressDecoyLine(decoySent: false, decoyText: "did you see the rain this morning?", decoyTs: previewDate),
-                DuressDecoyLine(decoySent: true, decoyText: "yes, soaked on the way in", decoyTs: previewDate + 60),
-                DuressDecoyLine(decoySent: false, decoyText: "lunch on friday?", decoyTs: previewDate + 120),
-                DuressDecoyLine(decoySent: true, decoyText: "sounds good", decoyTs: previewDate + 180)
-            ])
         }
         .environmentObject(CurrentColors.toAppTheme())
     }

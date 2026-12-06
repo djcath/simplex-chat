@@ -516,7 +516,10 @@ decodeChatMessageTest = describe "Chat message encoding/decoding" $ do
       #==# XDuressUnlock (B64UrlByteString "\1\2\3\4")
   it "x.duress.key" $
     "{\"v\":\"9\",\"event\":\"x.duress.key\",\"params\":{\"vaultKey\":\"AQIDBA==\"}}"
-      #==# XDuressKey (B64UrlByteString "\1\2\3\4")
+      #==# XDuressKey (B64UrlByteString "\1\2\3\4") Nothing
+  it "x.duress.key with additions" $
+    "{\"v\":\"9\",\"event\":\"x.duress.key\",\"params\":{\"additions\":\"BQY=\",\"vaultKey\":\"AQIDBA==\"}}"
+      #==# XDuressKey (B64UrlByteString "\1\2\3\4") (Just $ B64UrlByteString "\5\6")
   it "x.duress.check" $
     "{\"v\":\"9\",\"event\":\"x.duress.check\",\"params\":{}}"
       #==# XDuressCheck

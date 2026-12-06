@@ -13,6 +13,10 @@ import Text.RawString.QQ (r)
 -- opened when they unlock under duress, kept until this user clears the alert.
 -- wrapped_vault_keys and vault_a/vault_b are this user's own vaults; session_key is set only
 -- while this user's chat is unlocked, and unlock_sent (at unlock_sent_at) while an unlock awaits the contact's key.
+-- peer_decision_pending: the contact's unlock had no code word, and this user decides how to answer it;
+-- peer_decoy_end: the time up to which the contact's made-up history has lines.
+-- mirror_active: the contact is under duress, and this user's chat shows the made-up history; mirror_vault
+-- keeps it while it is not shown, real_local this user's own items while it is, both under mirror_key.
 m20261205_contact_duress :: Text
 m20261205_contact_duress =
   [r|
@@ -35,6 +39,12 @@ CREATE TABLE contact_duress(
   session_key BYTEA,
   unlock_sent SMALLINT NOT NULL DEFAULT 0,
   unlock_sent_at TIMESTAMPTZ,
+  peer_decision_pending SMALLINT NOT NULL DEFAULT 0,
+  peer_decoy_end TIMESTAMPTZ,
+  mirror_active SMALLINT NOT NULL DEFAULT 0,
+  mirror_key BYTEA,
+  mirror_vault BYTEA,
+  real_local BYTEA,
   created_at TIMESTAMPTZ NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL
 );

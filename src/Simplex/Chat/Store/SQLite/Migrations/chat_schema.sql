@@ -1051,6 +1051,12 @@ CREATE TABLE contact_duress(
   session_key BLOB,
   unlock_sent INTEGER NOT NULL DEFAULT 0,
   unlock_sent_at TEXT,
+  peer_decision_pending INTEGER NOT NULL DEFAULT 0,
+  peer_decoy_end TEXT,
+  mirror_active INTEGER NOT NULL DEFAULT 0,
+  mirror_key BLOB,
+  mirror_vault BLOB,
+  real_local BLOB,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 ) STRICT;

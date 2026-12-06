@@ -43,6 +43,12 @@ module Simplex.Chat.Duress
     openVault,
     sealDecoyCopy,
     openDecoyCopy,
+    sealAdditions,
+    openAdditions,
+    maxAdditionsContent,
+    sealLocal,
+    openLocal,
+    chooseKey,
     checkPhrase,
     answerUnlock,
     normalizeWords,
@@ -149,14 +155,16 @@ data UnlockAnswer = UnlockAnswer
 maxClearPhrases :: Int
 maxClearPhrases = 5
 
+-- | A code word is one word of 4 or more letters. One word is easy to use under pressure, but a
+-- dictionary word can be guessed from its hash on a seized peer's phone, so hashing is slow.
 minPhraseWords, maxPhraseWords, minPhraseLetters :: Int
-minPhraseWords = 2
-maxPhraseWords = 4
-minPhraseLetters = 8
+minPhraseWords = 1
+maxPhraseWords = 1
+minPhraseLetters = 4
 
--- | Covert mode scans only the start of the first message, bounding the Argon2 work per check.
+-- | Only the first word of the first message is the code word: one hash per check.
 maxScannedWords :: Int
-maxScannedWords = 24
+maxScannedWords = 1
 
 vaultKeyLen, nonceLen, tagLen, saltLen, hashLen :: Int
 vaultKeyLen = 32
@@ -207,7 +215,7 @@ hashPhrase salt ws = PhraseHash (length ws) <$> argon2 salt (T.unwords ws)
 argon2 :: ByteString -> Text -> Either DuressError ByteString
 argon2 salt p = cryptoE $ Argon2.hash opts (encodeUtf8 p) salt hashLen
   where
-    opts = Argon2.Options {Argon2.iterations = 2, Argon2.memory = 8192, Argon2.parallelism = 1, Argon2.variant = Argon2.Argon2id, Argon2.version = Argon2.Version13}
+    opts = Argon2.Options {Argon2.iterations = 3, Argon2.memory = 65536, Argon2.parallelism = 1, Argon2.variant = Argon2.Argon2id, Argon2.version = Argon2.Version13}
 
 newVaultKeys :: IO VaultKeys
 newVaultKeys = VaultKeys <$> newKey <*> newKey
@@ -261,10 +269,12 @@ lowOrder shared = constEq (BA.convert shared :: ByteString) (B.replicate 32 0)
 wrapKey :: X25519.DhSecret -> ByteString -> ByteString -> ScrubbedBytes
 wrapKey shared ephPub peerPub = HKDF.expand (HKDF.extract (ephPub <> peerPub) shared :: HKDF.PRK SHA256) ("veil duress wrap v1" :: ByteString) 32
 
-wrapAD, vaultAD, decoyCopyAD :: ByteString
+wrapAD, vaultAD, decoyCopyAD, additionsAD, localAD :: ByteString
 wrapAD = "veil.duress.wrap.v1"
 vaultAD = "veil.duress.vault.v1"
 decoyCopyAD = "veil.duress.decoy.v1"
+additionsAD = "veil.duress.additions.v1"
+localAD = "veil.duress.local.v1"
 
 -- | Seals the initial real and decoy history in random order.
 sealVaults :: VaultKeys -> ByteString -> ByteString -> IO (Either DuressError SealedVaults)
@@ -320,6 +330,42 @@ openDecoyCopy (VaultKey k) blob =
   let (nonce, ct) = B.splitAt nonceLen blob
    in either (const Nothing) id $ aeadOpen k nonce decoyCopyAD ct
 
+-- | New made-up lines that the peer sends with every key, sealed under that key and padded to one size:
+-- empty for the real key, so that both answers look the same.
+sealAdditions :: VaultKey -> ByteString -> IO (Either DuressError ByteString)
+sealAdditions (VaultKey k) plain
+  | B.length plain > maxAdditionsContent = pure $ Left DEVaultFull
+  | otherwise = do
+      nonce <- getRandomBytes nonceLen
+      pure $ (nonce <>) <$> aeadSeal k nonce additionsAD (pad additionsSize plain)
+
+openAdditions :: VaultKey -> ByteString -> Maybe ByteString
+openAdditions (VaultKey k) blob =
+  let (nonce, ct) = B.splitAt nonceLen blob
+   in either (const Nothing) (>>= unpad) $ aeadOpen k nonce additionsAD ct
+
+additionsSize :: Int
+additionsSize = 8192
+
+maxAdditionsContent :: Int
+maxAdditionsContent = additionsSize - 4
+
+-- | A history kept on the device under a key the device holds: the contact's own chat while the
+-- made-up history is shown in it. It protects against nothing on that device; it keeps the two apart.
+sealLocal :: VaultKey -> ByteString -> IO (Either DuressError ByteString)
+sealLocal (VaultKey k) plain = do
+  nonce <- getRandomBytes nonceLen
+  pure $ (nonce <>) <$> aeadSeal k nonce localAD plain
+
+openLocal :: VaultKey -> ByteString -> Maybe ByteString
+openLocal (VaultKey k) blob =
+  let (nonce, ct) = B.splitAt nonceLen blob
+   in either (const Nothing) id $ aeadOpen k nonce localAD ct
+
+-- | The peer's answer when its owner decides: the real key, or the decoy key.
+chooseKey :: DuressKeyPair -> WrappedVaultKeys -> Bool -> Either DuressError VaultKey
+chooseKey kp wrapped real = (\VaultKeys {realKey, decoyKey} -> if real then realKey else decoyKey) <$> unwrapVaultKeys kp wrapped
+
 vaultSlot :: VaultKey -> SealedVaults -> Maybe Bool
 vaultSlot key SealedVaults {vaultA, vaultB}
   | isJust (openBlob key vaultA) = Just True
@@ -347,7 +393,7 @@ encodeLen n = B.pack [byte 24, byte 16, byte 8, byte 0]
   where
     byte s = fromIntegral ((n `shiftR` s) .&. 0xff) :: Word8
 
--- | Scans the start of a message for the duress phrase and the clear phrases.
+-- | Checks the first word of a message against the duress word and the clear code words.
 -- The duress phrase wins when both appear. Clear phrases can be used again, so the peer's device
 -- masks a matched one in the message it stores (maskPhraseWords).
 checkPhrase :: PhraseRecord -> Text -> Either DuressError (PhraseCheck, PhraseRecord)

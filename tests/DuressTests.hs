@@ -13,67 +13,88 @@ import qualified Data.Text as T
 import Data.Time.Clock (NominalDiffTime, UTCTime, addUTCTime, diffUTCTime, getCurrentTime)
 import Simplex.Chat.Duress
 import Simplex.Chat.Duress.Decoy
+import Simplex.Chat.Protocol (maxEncodedMsgLength)
 import Test.Hspec
 
 duressTests :: Spec
 duressTests = do
-  describe "phrase setup" $ do
-    it "rejects short, long and repeated phrases" $ do
-      newPhraseRecord ["hi"] "blue whale bay" `shouldReturnLeft` DEPhraseTooShort
-      newPhraseRecord ["one two three four five"] "blue whale bay" `shouldReturnLeft` DEPhraseTooLong
-      newPhraseRecord ["Blue whale, bay!"] "blue whale bay" `shouldReturnLeft` DEPhrasesNotDistinct
-      newPhraseRecord [] "blue whale bay" `shouldReturnLeft` DENoClearPhrases
-      newPhraseRecord (replicate 6 "green tea pot") "blue whale bay" `shouldReturnLeft` DETooManyClearPhrases
-  describe "phrase check" $ do
-    it "finds a clear phrase woven into ordinary text, and it can be used again" $ do
+  describe "code word setup" $ do
+    it "takes one word of 4 or more letters each, all different" $ do
+      newPhraseRecord ["pot"] "whale" `shouldReturnLeft` DEPhraseTooShort
+      newPhraseRecord ["silver canoe"] "whale" `shouldReturnLeft` DEPhraseTooLong
+      newPhraseRecord ["Whale!"] "whale" `shouldReturnLeft` DEPhrasesNotDistinct
+      newPhraseRecord [] "whale" `shouldReturnLeft` DENoClearPhrases
+      newPhraseRecord (replicate 6 "teapot") "whale" `shouldReturnLeft` DETooManyClearPhrases
+  describe "code word check" $ do
+    it "finds a clear word as the first word, alone or in a sentence, and it can be used again" $ do
       record <- phrases
-      Right (PCClear, record') <- pure $ checkPhrase record "Hey! Fancy the orange kettle tonight?"
+      Right (PCClear, record') <- pure $ checkPhrase record "Kettle! Fancy it tonight?"
       length (clearPhrases record') `shouldBe` 2
-      fst <$> checkPhrase record' "fancy the orange kettle tonight" `shouldBe` Right PCClear
-      fst <$> checkPhrase record' "SILVER  canoe, later?" `shouldBe` Right PCClear
-    it "matches a phrase whatever the keyboard's Unicode form" $ do
-      Right record <- newPhraseRecord ["caf\233 au lait"] "blue whale bay"
-      fst <$> checkPhrase record "cafe\769 au lait?" `shouldBe` Right PCClear
-    it "finds the duress phrase, and it wins over a clear phrase" $ do
+      fst <$> checkPhrase record' "kettle" `shouldBe` Right PCClear
+      fst <$> checkPhrase record' "CANOE, later?" `shouldBe` Right PCClear
+    it "does not count the word later in the message" $ do
       record <- phrases
-      fst <$> checkPhrase record "running late, blue whale bay" `shouldBe` Right PCDuress
-      fst <$> checkPhrase record "orange kettle and blue whale bay" `shouldBe` Right PCDuress
-    it "reports no phrase for ordinary text" $ do
+      fst <$> checkPhrase record "fancy the kettle tonight" `shouldBe` Right PCNotFound
+      fst <$> checkPhrase record "running late, whale" `shouldBe` Right PCNotFound
+    it "matches a word whatever the keyboard's Unicode form" $ do
+      Right record <- newPhraseRecord ["caf\233s"] "whale"
+      fst <$> checkPhrase record "cafe\769s?" `shouldBe` Right PCClear
+    it "finds the duress word" $ do
       record <- phrases
-      fst <$> checkPhrase record "orange is a nice kettle colour" `shouldBe` Right PCNotFound
+      fst <$> checkPhrase record "whale, how are you" `shouldBe` Right PCDuress
+    it "reports no word for ordinary text" $ do
+      record <- phrases
+      fst <$> checkPhrase record "hello there" `shouldBe` Right PCNotFound
   describe "session unlock" $ do
-    it "returns the real key for a clear phrase" $ do
+    it "returns the real key for a clear word" $ do
       (kp, record, keys, wrapped) <- lockedChat
-      Right UnlockAnswer {returnedKey, phraseCheck, duressAlert} <- pure $ answerUnlock kp record wrapped "silver canoe at 6?"
+      Right UnlockAnswer {returnedKey, phraseCheck, duressAlert} <- pure $ answerUnlock kp record wrapped "canoe at 6?"
       returnedKey `shouldBe` realKey keys
       phraseCheck `shouldBe` PCClear
       duressAlert `shouldBe` False
-    it "returns the decoy key and alerts the peer for the duress phrase, a wrong phrase or none" $ do
+    it "returns the decoy key and alerts the peer for the duress word, a wrong word or none" $ do
       (kp, record, keys, wrapped) <- lockedChat
       let decoyFor :: Text -> IO ()
           decoyFor msg = do
             Right UnlockAnswer {returnedKey, duressAlert} <- pure $ answerUnlock kp record wrapped msg
             returnedKey `shouldBe` decoyKey keys
             duressAlert `shouldBe` True
-      decoyFor "blue whale bay, how are you"
-      decoyFor "silver canoes"
+      decoyFor "whale, how are you"
+      decoyFor "canoes"
       decoyFor ""
+    it "gives the peer's chosen key when the owner decides" $ do
+      (kp, _, keys, wrapped) <- lockedChat
+      chooseKey kp wrapped True `shouldBe` Right (realKey keys)
+      chooseKey kp wrapped False `shouldBe` Right (decoyKey keys)
+    it "gives the words of a clear word, masked in the stored message" $ do
+      (kp, record, _, wrapped) <- lockedChat
+      Right UnlockAnswer {clearWords} <- pure $ answerUnlock kp record wrapped "Canoe at 6?"
+      clearWords `shouldBe` Just ["canoe"]
+      maskPhraseWords ["canoe"] "Canoe at 6?" `shouldBe` "\8226\8226\8226 at 6?"
+      maskPhraseWords ["canoe"] "at 6" `shouldBe` "at 6"
+      Right UnlockAnswer {clearWords = duressWords} <- pure $ answerUnlock kp record wrapped "whale"
+      duressWords `shouldBe` Nothing
     it "refuses a contact key that gives a known shared secret" $ do
       keys <- newVaultKeys
       r <- wrapVaultKeys (B.replicate 32 0) keys
       r `shouldBe` Left DEBadPublicKey
-    it "gives the words of a clear phrase, masked in the stored message" $ do
-      (kp, record, _, wrapped) <- lockedChat
-      Right UnlockAnswer {clearWords} <- pure $ answerUnlock kp record wrapped "Hey, Silver  canoe at 6?"
-      clearWords `shouldBe` Just ["silver", "canoe"]
-      maskPhraseWords ["silver", "canoe"] "Hey, Silver  canoe at 6?" `shouldBe` "Hey, \8226\8226\8226  \8226\8226\8226 at 6?"
-      maskPhraseWords ["silver", "canoe"] "silver at 6" `shouldBe` "silver at 6"
-      Right UnlockAnswer {clearWords = duressWords} <- pure $ answerUnlock kp record wrapped "blue whale bay"
-      duressWords `shouldBe` Nothing
     it "does not unlock with another peer's key" $ do
       (_, record, _, wrapped) <- lockedChat
       other <- newDuressKeyPair
-      isLeft (answerUnlock other record wrapped "silver canoe") `shouldBe` True
+      isLeft (answerUnlock other record wrapped "canoe") `shouldBe` True
+    it "seals new made-up lines to one size under the key it sends" $ do
+      keys <- newVaultKeys
+      Right empty <- sealAdditions (realKey keys) ""
+      Right some <- sealAdditions (decoyKey keys) "made-up lines"
+      B.length empty `shouldBe` B.length some
+      openAdditions (realKey keys) empty `shouldBe` Just ""
+      openAdditions (decoyKey keys) some `shouldBe` Just "made-up lines"
+      openAdditions (realKey keys) some `shouldBe` Nothing
+    it "fit the duress key message with room to spare" $ do
+      keys <- newVaultKeys
+      Right sealed <- sealAdditions (decoyKey keys) (B.replicate maxAdditionsContent 1)
+      let base64Length n = 4 * ((n + 2) `div` 3)
+      base64Length (B.length sealed) + 2000 < maxEncodedMsgLength `shouldBe` True
   describe "decoy history" $ do
     it "is the same for a seed, and different for another seed" $ do
       now <- getCurrentTime
@@ -103,9 +124,9 @@ duressTests = do
       (kp, record, keys, wrapped) <- lockedChat
       Right copy <- sealDecoyCopy (decoyKey keys) "decoy lines"
       openDecoyCopy (realKey keys) copy `shouldBe` Nothing
-      Right UnlockAnswer {returnedKey} <- pure $ answerUnlock kp record wrapped "blue whale bay"
+      Right UnlockAnswer {returnedKey} <- pure $ answerUnlock kp record wrapped "whale"
       openDecoyCopy returnedKey copy `shouldBe` Just "decoy lines"
-      Right UnlockAnswer {returnedKey = clearKey} <- pure $ answerUnlock kp record wrapped "silver canoe"
+      Right UnlockAnswer {returnedKey = clearKey} <- pure $ answerUnlock kp record wrapped "canoe"
       openDecoyCopy clearKey copy `shouldBe` Nothing
     it "is empty for a seed of the wrong length" $ do
       now <- getCurrentTime
@@ -142,12 +163,12 @@ duressTests = do
     it "opens the vault matching the key the peer returned" $ do
       (kp, record, keys, wrapped) <- lockedChat
       Right vaults <- sealVaults keys "real" "decoy"
-      Right UnlockAnswer {returnedKey} <- pure $ answerUnlock kp record wrapped "blue whale bay"
+      Right UnlockAnswer {returnedKey} <- pure $ answerUnlock kp record wrapped "whale"
       Just k <- pure $ vaultKeyFromBytes $ vaultKeyBytes returnedKey
       openVault k vaults `shouldBe` Just "decoy"
   where
     phrases = do
-      Right record <- newPhraseRecord ["orange kettle", "silver canoe"] "blue whale bay"
+      Right record <- newPhraseRecord ["kettle", "canoe"] "whale"
       pure record
     lockedChat = do
       kp <- newDuressKeyPair
