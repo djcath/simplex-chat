@@ -710,6 +710,7 @@ CREATE TABLE test_chat_schema.contact_duress (
     vault_b bytea,
     session_key bytea,
     unlock_sent smallint DEFAULT 0 NOT NULL,
+    unlock_sent_at timestamp with time zone,
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL
 );
