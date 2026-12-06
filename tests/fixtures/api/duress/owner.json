@@ -194,6 +194,7 @@
           "contactAlert": false,
           "contactPhrasesChanged": false,
           "contactPhrasesSet": true,
+          "contactUnlockPending": false,
           "ownPhrasesSet": true
         },
         "type": "contactDuressInfo",
@@ -543,7 +544,7 @@
               },
               "content": {
                 "msgContent": {
-                  "text": "silver canoe",
+                  "text": "canoe",
                   "type": "text"
                 },
                 "type": "sndMsgContent"
@@ -562,7 +563,7 @@
                   "sndProgress": "complete",
                   "type": "sndRcvd"
                 },
-                "itemText": "silver canoe",
+                "itemText": "canoe",
                 "itemTs": "1970-01-01T00:00:00Z",
                 "sentViaProxy": false,
                 "showGroupAsSender": false,

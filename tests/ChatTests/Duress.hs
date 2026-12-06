@@ -10,6 +10,7 @@ import Control.Concurrent.STM (newTVarIO)
 import Control.Monad.Except (runExceptT)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as LB
+import Control.Monad (forM_)
 import Data.List (sort)
 import Data.Time.Clock (addUTCTime, getCurrentTime)
 import Simplex.Chat.Controller (ChatConfig (..), ChatHooks (..), defaultChatHooks)
@@ -166,7 +167,11 @@ testDuressChangedPhrases =
 testDuressHistory :: HasCallStack => TestParams -> IO ()
 testDuressHistory =
   testChat2 aliceProfile bobProfile $ \alice bob -> do
-    setupDuress alice bob
+    -- a contact of three weeks, so that the new made-up lines, which stay within the chat's lifetime, exist
+    connectUsers alice bob
+    threeWeeksAgo <- addUTCTime (-21 * 86400) <$> getCurrentTime
+    forM_ [alice, bob] $ \cc -> withCCTransaction cc $ \db -> DB.execute db "UPDATE contacts SET created_at = ? WHERE contact_id = 2" (Only threeWeeksAgo)
+    setupDuress_ alice bob
     alice #> "@bob the real plan"
     bob <# "alice> the real plan"
     bob #> "@alice noted"
