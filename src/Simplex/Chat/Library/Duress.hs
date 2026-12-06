@@ -18,6 +18,7 @@ module Simplex.Chat.Library.Duress
     sendDuressUnlockIfLocked,
     receiveDuressUnlock,
     answerDuressUnlock,
+    answerDuressDecision,
     receiveDuressKey,
     lockDuressChat,
     receiveDuressDecoy,
@@ -44,7 +45,8 @@ import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Time.Clock (NominalDiffTime, diffUTCTime, getCurrentTime)
+import Data.Functor (($>))
+import Data.Time.Clock (NominalDiffTime, UTCTime, diffUTCTime, getCurrentTime)
 import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Duress.Decoy (DecoyLine, decoySeedLen, generateDecoy, mirrorDecoy)
 import Simplex.Chat.Controller
@@ -83,13 +85,13 @@ receiveDuressSetup user ct setup
   | not (validDuressSetup setup) = logError "x.duress.setup: invalid"
   | otherwise = receiveValidDuressSetup user ct setup
 
--- | As the apps make it: 1 to maxClearPhrases clear phrases, 2 to 4 words each, 32-byte hashes, a 16-byte salt,
--- and a 32-byte key, so that checking a message costs a bounded number of hashes.
+-- | As the apps make it: 1 to maxClearPhrases clear code words, one word each, 32-byte hashes, a 16-byte salt,
+-- and a 32-byte key, so that checking a message costs one hash.
 validDuressSetup :: DuressSetup -> Bool
 validDuressSetup DuressSetup {publicKey = B64UrlByteString pub, salt = B64UrlByteString s, clearPhrases, duressPhrase} =
   B.length pub == 32 && B.length s == 16 && not (null clearPhrases) && length clearPhrases <= D.maxClearPhrases && all validHash (duressPhrase : clearPhrases)
   where
-    validHash DuressPhraseHash {wordCount, phraseHash = B64UrlByteString h} = wordCount >= 2 && wordCount <= 4 && B.length h == 32
+    validHash DuressPhraseHash {wordCount, phraseHash = B64UrlByteString h} = wordCount == 1 && B.length h == 32
 
 receiveValidDuressSetup :: User -> Contact -> DuressSetup -> CM ()
 receiveValidDuressSetup user ct setup = do
@@ -181,26 +183,28 @@ receiveDuressUnlock user ct (B64UrlByteString w) =
     Just ContactDuress {ownKeys = Just _, peerSetup = Just _} -> withStore' $ \db -> setPeerPendingUnlock db user ct $ D.WrappedVaultKeys w
     _ -> logError "x.duress.unlock without duress setup"
 
--- | Runs on the first content message after the contact's unlock. Every outcome sends a key.
--- Returns the message to store, with a matched clear phrase masked: the phrase can be used again.
+-- | Runs on each content message while the contact's unlock waits for an answer. Only the first word is
+-- checked: a clear code word answers with the real key, the duress word with the decoy key and an
+-- alert. With neither, this user is asked once (CEvtContactDuressNoWord) to answer it, and a later
+-- message with a code word answers it too. Returns the message to store, with a clear word masked.
 answerDuressUnlock :: User -> Contact -> MsgContainer -> CM MsgContainer
 answerDuressUnlock user ct mc@MsgContainer {content} =
   withStore' (\db -> getContactDuress db user ct) >>= \case
-    Just ContactDuress {ownKeys = Just kp, peerSetup = Just setup@DuressSetup {publicKey = B64UrlByteString peerPub}, peerPendingUnlock = Just wrapped, peerDecoy} ->
+    Just d@ContactDuress {ownKeys = Just kp, peerSetup = Just setup, peerPendingUnlock = Just wrapped, peerDecisionPending} ->
       case D.answerUnlock kp (duressPhraseRecord setup) wrapped (msgContentText content) of
         Left e -> do
-          withStore' $ \db -> setPeerUnlockAnswered db user ct setup True
-          toView $ CEvtContactDuressAlert user ct []
           logError $ "duress unlock: " <> tshow e
           pure mc
-        Right D.UnlockAnswer {returnedKey, duressAlert, remainingPhrases, clearWords} -> do
-          void $ sendDirectContactMessage user ct $ XDuressKey $ B64UrlByteString $ D.vaultKeyBytes returnedKey
-          withStore' $ \db -> setPeerUnlockAnswered db user ct (duressSetup peerPub remainingPhrases) duressAlert
-          when duressAlert $ do
-            let ls = maybe [] (mirrorDecoy . openPeerDecoy returnedKey) peerDecoy
-            withStore' $ \db -> setPeerDecoyOpen db user ct ls
-            toView $ CEvtContactDuressAlert user ct ls
-          pure $ maybe mc (\ws -> (mc :: MsgContainer) {content = maskContent ws content}) clearWords
+        Right D.UnlockAnswer {phraseCheck, clearWords} -> case phraseCheck of
+          D.PCClear -> do
+            answerContactUnlock user ct d True
+            pure $ maybe mc (\ws -> (mc :: MsgContainer) {content = maskContent ws content}) clearWords
+          D.PCDuress -> answerContactUnlock user ct d False $> mc
+          D.PCNotFound -> do
+            unless peerDecisionPending $ do
+              withStore' $ \db -> setPeerDecisionPending db user ct True
+              toView $ CEvtContactDuressNoWord user ct
+            pure mc
     _ -> pure mc
   where
     maskContent ws = \case
@@ -214,10 +218,60 @@ answerDuressUnlock user ct mc@MsgContainer {content} =
       MCChat t l sig -> MCChat (D.maskPhraseWords ws t) l sig
       MCUnknown tag t j -> MCUnknown tag (D.maskPhraseWords ws t) j
 
+-- | This user's answer to the contact's unlock without a code word: their real history, or the made-up one.
+answerDuressDecision :: User -> Contact -> Bool -> CM ()
+answerDuressDecision user ct real =
+  withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just d@ContactDuress {peerPendingUnlock = Just _} -> answerContactUnlock user ct d real
+    _ -> throwCmdError "no unlock to answer"
+
+-- | Sends the chosen key with new made-up lines sealed under it: none for the real key, so both answers
+-- look the same. The made-up history also replaces this user's own chat until the contact unlocks with
+-- a code word.
+answerContactUnlock :: User -> Contact -> ContactDuress -> Bool -> CM ()
+answerContactUnlock user ct d real = case d of
+  ContactDuress {ownKeys = Just kp, peerSetup = Just setup, peerPendingUnlock = Just wrapped, peerDecoy, peerDecoyEnd, mirrorActive} -> do
+    vKey <- either (throwCmdError . show) pure $ D.chooseKey kp wrapped real
+    ls <- if real then pure [] else newDecoyLines user ct peerDecoyEnd
+    additions <- liftIO (D.sealAdditions vKey $ decoyAdditions ls) >>= duressE
+    void $ sendDirectContactMessage user ct $ XDuressKey (B64UrlByteString $ D.vaultKeyBytes vKey) (Just $ B64UrlByteString additions)
+    withStore' $ \db -> setPeerUnlockAnswered db user ct setup (not real)
+    if real
+      then withStore' (\db -> hideMirror db user ct) >>= duressE
+      else do
+        now <- liftIO getCurrentTime
+        withStore' $ \db -> setPeerDecoyEnd db user ct now
+        -- the first time, the made-up history starts with the copy sent at setup
+        let copy = if mirrorActive then [] else maybe [] (openPeerDecoy vKey) peerDecoy
+            shown = mirrorDecoy (copy <> ls)
+        items <- liftIO $ decoyItems shown
+        withStore' (\db -> showMirror db user ct items) >>= duressE
+        withStore' $ \db -> setPeerDecoyOpen db user ct shown
+        toView $ CEvtContactDuressAlert user ct shown
+  _ -> pure ()
+
+-- | Made-up lines for the time since the last ones, as many as the messages of the chat in that time,
+-- at its times of day, so the made-up history grows as the chat does.
+newDecoyLines :: User -> Contact -> Maybe UTCTime -> CM [DecoyLine]
+newDecoyLines user ct@Contact {createdAt} end_ = do
+  now <- liftIO getCurrentTime
+  let since = fromMaybe createdAt end_
+  times <- filter (> since) <$> withStore' (\db -> getMsgItemTimes db user ct)
+  seed <- liftIO $ getRandomBytes decoySeedLen
+  pure $ if null times then [] else generateDecoy seed times since now (min 300 $ length times)
+
+-- | The compressed lines, the oldest dropped until they fit.
+decoyAdditions :: [DecoyLine] -> ByteString
+decoyAdditions ls
+  | B.length a <= D.maxAdditionsContent || null ls = a
+  | otherwise = decoyAdditions $ drop (max 1 $ length ls `div` 4) ls
+  where
+    a = smpEncode $ compress1 $ LB.toStrict $ J.encode ls
+
 -- | A key that arrives later than unlockKeyTimeout after the unlock opens nothing; the next message sends
 -- the unlock again. The apps also lock at once an unlock that comes while the chat is not in front.
-receiveDuressKey :: User -> Contact -> B64UrlByteString -> CM ()
-receiveDuressKey user ct (B64UrlByteString k) =
+receiveDuressKey :: User -> Contact -> B64UrlByteString -> Maybe B64UrlByteString -> CM ()
+receiveDuressKey user ct (B64UrlByteString k) additions_ =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Nothing, unlockSent = True, unlockSentAt} -> do
       now <- liftIO getCurrentTime
@@ -226,7 +280,8 @@ receiveDuressKey user ct (B64UrlByteString k) =
         else case D.vaultKeyFromBytes k of
           Just vKey | Just history <- D.openVault vKey sealedVaults -> do
             restoreFile <- restoreVaultFile
-            withStore' (\db -> unlockOwnHistory db user ct vKey sealedVaults history restoreFile) >>= \case
+            extra <- liftIO $ decoyItems $ maybe [] (\(B64UrlByteString a) -> openDecoyLines vKey a) additions_
+            withStore' (\db -> unlockOwnHistory db user ct vKey sealedVaults history restoreFile extra) >>= \case
               True -> toView $ CEvtDuressChatUnlocked user ct
               False -> logError "x.duress.key: the vault does not decode, the chat stays locked"
           _ -> logError "x.duress.key opens no vault"
@@ -241,16 +296,25 @@ unlockKeyTimeout = 3600
 lockDuressChat :: User -> Contact -> CM ()
 lockDuressChat user ct =
   withStore' (\db -> getContactDuress db user ct) >>= \case
+    Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Just vKey, mirrorActive = True, mirrorKey = Just mKey, realLocal} -> do
+      -- the chat shows the contact's made-up history: this user's own items are in real_local
+      let real = fromMaybe [] $ openItems mKey =<< realLocal
+      folder_ <- chatReadVar filesFolder
+      contents <- maybe (pure M.empty) (\folder -> liftIO $ readVaultFiles folder real) folder_
+      withStore' (\db -> lockOwnHistoryMirrored db user ct vKey sealedVaults (vaultFile contents) mKey real) >>= duressE
+      forM_ folder_ $ \folder -> liftIO $ deleteItemFiles folder real
+      toView $ CEvtDuressChatLocked user ct
     Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Just vKey} -> do
       folder_ <- chatReadVar filesFolder
       contents <- maybe (pure M.empty) (\folder -> withStore' (\db -> getVaultItems db user ct) >>= liftIO . readVaultFiles folder) folder_
       withStore' (\db -> lockOwnHistory db user ct vKey sealedVaults (vaultFile contents)) >>= duressE >>= \items ->
-        forM_ folder_ $ \folder -> liftIO $ forM_ items $ \case
-          VaultItem {file = Just VaultFile {filePath = Just path}} -> void $ E.try @E.SomeException $ removeFile $ folder </> T.unpack path
-          _ -> pure ()
+        forM_ folder_ $ \folder -> liftIO $ deleteItemFiles folder items
       toView $ CEvtDuressChatLocked user ct
     _ -> pure ()
   where
+    deleteItemFiles folder items = forM_ items $ \case
+      VaultItem {file = Just VaultFile {filePath = Just path}} -> void $ E.try @E.SomeException $ removeFile $ folder </> T.unpack path
+      _ -> pure ()
     vaultFile contents VaultFile {fileName, filePath = path_, fileSize, chunkSize, fileStatus, fileProtocol, fileType, fileInline} = do
       content <- (`M.lookup` contents) =<< path_
       Just VaultFile {fileName, filePath = Nothing, fileSize, chunkSize, fileStatus, cryptoKey = Nothing, cryptoNonce = Nothing, fileProtocol, fileType, fileInline, fileData = Just $ B64UrlByteString content}
@@ -291,6 +355,13 @@ restoreVaultFile = do
         Left _ -> Nothing
     _ -> pure Nothing
 
+-- | Lines sent with a key: none for the real key.
+openDecoyLines :: D.VaultKey -> ByteString -> [DecoyLine]
+openDecoyLines vKey blob = fromMaybe [] $ do
+  compressed <- D.openAdditions vKey blob
+  json <- either (const Nothing) Just $ limitDecompress1 (1024 * 1024) =<< smpDecode compressed
+  J.decodeStrict json
+
 -- | A wrong key (the clear phrase returns the real one) or a damaged copy opens nothing.
 openPeerDecoy :: D.VaultKey -> ByteString -> [DecoyLine]
 openPeerDecoy vKey blob = fromMaybe [] $ do
@@ -310,15 +381,16 @@ getDuressInfo :: User -> Contact -> CM DuressInfo
 getDuressInfo user ct = toInfo <$> withStore' (\db -> getContactDuress db user ct)
   where
     toInfo = \case
-      Nothing -> DuressInfo False False False False False False
-      Just ContactDuress {ownKeys, peerSetup, peerSetupPending, peerAlert, ownVaults, sessionKey} ->
+      Nothing -> DuressInfo False False False False False False False
+      Just ContactDuress {ownKeys, peerSetup, peerSetupPending, peerAlert, ownVaults, sessionKey, peerDecisionPending} ->
         DuressInfo
           { ownPhrasesSet = isJust ownKeys,
             contactPhrasesSet = isJust peerSetup,
             contactPhrasesChanged = isJust peerSetupPending,
             contactAlert = peerAlert,
             chatProtected = isJust ownVaults,
-            chatLocked = isJust ownVaults && isNothing sessionKey
+            chatLocked = isJust ownVaults && isNothing sessionKey,
+            contactUnlockPending = peerDecisionPending
           }
 
 -- | For the apps to call when they go to the background, the screen turns off, or on a panic gesture.

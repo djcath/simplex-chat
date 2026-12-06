@@ -1,6 +1,7 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE DuplicateRecordFields #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE MultiWayIf #-}
 {-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
@@ -26,7 +27,15 @@ module Simplex.Chat.Store.Duress
     clearPeerAlert,
     burnPeerDuress,
     lockOwnHistory,
+    lockOwnHistoryMirrored,
     unlockOwnHistory,
+    showMirror,
+    hideMirror,
+    openItems,
+    decoyItems,
+    setPeerDecoyEnd,
+    deleteDuressKeyMessage,
+    setPeerDecisionPending,
     getVaultItems,
     getMsgItemTimes,
     decoyHistory,
@@ -37,7 +46,7 @@ module Simplex.Chat.Store.Duress
   )
 where
 
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Crypto.Random (getRandomBytes)
 import qualified Data.Aeson as J
 import qualified Data.Aeson.TH as JQ
@@ -48,11 +57,12 @@ import qualified Data.ByteString as B
 import qualified Data.ByteString.Base64 as B64
 import qualified Data.ByteString.Lazy as LB
 import Data.Int (Int64)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Time.Clock (UTCTime, addUTCTime, getCurrentTime)
-import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), maxVaultContent, resealVault, vaultKeyBytes, vaultKeyFromBytes)
+import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), maxVaultContent, openLocal, resealVault, sealLocal, vaultKeyBytes, vaultKeyFromBytes)
 import Simplex.Chat.Duress.Decoy (DecoyLine (..))
-import Simplex.Chat.Messages (CIStatus (..), SndCIStatusProgress (..))
+import Simplex.Chat.Messages (CIStatus (..), RcvMessage (..), SndCIStatusProgress (..))
 import Simplex.Chat.Messages.CIContent (CIContent (..), MsgDirectionI, dbJsonCIContent, toCIContentTag)
 import Simplex.Chat.Protocol (DuressSetup, MsgContent (..), MsgContentTag (..))
 import Simplex.Chat.Store.Messages (deleteContactCIs)
@@ -87,7 +97,16 @@ data ContactDuress = ContactDuress
     ownVaults :: Maybe OwnVaults,
     sessionKey :: Maybe VaultKey,
     unlockSent :: Bool,
-    unlockSentAt :: Maybe UTCTime
+    unlockSentAt :: Maybe UTCTime,
+    -- | the contact's unlock had no code word: this user decides how to answer it
+    peerDecisionPending :: Bool,
+    -- | the time up to which the contact's made-up history has lines
+    peerDecoyEnd :: Maybe UTCTime,
+    -- | the contact is under duress: this user's chat shows the made-up history
+    mirrorActive :: Bool,
+    mirrorKey :: Maybe VaultKey,
+    mirrorVault :: Maybe ByteString,
+    realLocal :: Maybe ByteString
   }
 
 data OwnVaults = OwnVaults
@@ -149,14 +168,15 @@ getContactDuress db User {userId} Contact {contactId} =
       db
       [sql|
         SELECT own_public_key, own_private_key, peer_public_key, peer_setup, peer_setup_pending, peer_pending_unlock,
-          peer_alert, peer_decoy, peer_decoy_open, wrapped_vault_keys, vault_a, vault_b, session_key, unlock_sent, unlock_sent_at
+          peer_alert, peer_decoy, peer_decoy_open, wrapped_vault_keys, vault_a, vault_b, session_key, unlock_sent, unlock_sent_at,
+          peer_decision_pending, peer_decoy_end, mirror_active, mirror_key, mirror_vault, real_local
         FROM contact_duress
         WHERE user_id = ? AND contact_id = ?
       |]
       (userId, contactId)
   where
-    toContactDuress :: (Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe (Binary ByteString)) :. (BoolInt, Maybe (Binary ByteString), Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), BoolInt, Maybe UTCTime) -> ContactDuress
-    toContactDuress ((ownPub, ownPriv, peerPub, setup_, setupPending_, pending) :. (BI peerAlert, decoy_, decoyOpen_, wrapped, vaultA, vaultB, sessKey, BI unlockSent, unlockSentAt)) =
+    toContactDuress :: (Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe (Binary ByteString)) :. (BoolInt, Maybe (Binary ByteString), Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), BoolInt, Maybe UTCTime) :. (BoolInt, Maybe UTCTime, BoolInt, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString)) -> ContactDuress
+    toContactDuress ((ownPub, ownPriv, peerPub, setup_, setupPending_, pending) :. (BI peerAlert, decoy_, decoyOpen_, wrapped, vaultA, vaultB, sessKey, BI unlockSent, unlockSentAt) :. (BI peerDecisionPending, peerDecoyEnd, BI mirrorActive, mirrorKey_, mirrorVault_, realLocal_)) =
       ContactDuress
         { ownKeys = DuressKeyPair <$> bin ownPub <*> (BA.convert <$> bin ownPriv :: Maybe ScrubbedBytes),
           peerPublicKey = bin peerPub,
@@ -169,7 +189,13 @@ getContactDuress db User {userId} Contact {contactId} =
           ownVaults = OwnVaults <$> (WrappedVaultKeys <$> bin wrapped) <*> (SealedVaults <$> bin vaultA <*> bin vaultB),
           sessionKey = vaultKeyFromBytes =<< bin sessKey,
           unlockSent,
-          unlockSentAt
+          unlockSentAt,
+          peerDecisionPending,
+          peerDecoyEnd,
+          mirrorActive,
+          mirrorKey = vaultKeyFromBytes =<< bin mirrorKey_,
+          mirrorVault = bin mirrorVault_,
+          realLocal = bin realLocal_
         }
     bin = fmap (\(Binary b) -> b)
 
@@ -227,10 +253,21 @@ setPeerPendingUnlock db user ct (WrappedVaultKeys w) =
 -- | An alert stays until cleared.
 setPeerUnlockAnswered :: DB.Connection -> User -> Contact -> DuressSetup -> Bool -> IO ()
 setPeerUnlockAnswered db user ct setup alert =
-  updateContactDuress db user ct "peer_pending_unlock = NULL, peer_setup = ?, peer_alert = ?" (encodeJSON setup, BI alert)
+  updateContactDuress db user ct "peer_pending_unlock = NULL, peer_decision_pending = 0, peer_setup = ?, peer_alert = ?" (encodeJSON setup, BI alert)
 
 setPeerDecoy :: DB.Connection -> User -> Contact -> ByteString -> IO ()
-setPeerDecoy db user ct decoy = updateContactDuress db user ct "peer_decoy = ?" (Only $ Binary decoy)
+setPeerDecoy db user ct decoy = do
+  currentTs <- getCurrentTime
+  updateContactDuress db user ct "peer_decoy = ?, peer_decoy_end = ?" (Binary decoy, currentTs)
+
+deleteDuressKeyMessage :: DB.Connection -> RcvMessage -> IO ()
+deleteDuressKeyMessage db RcvMessage {msgId} = DB.execute db "DELETE FROM messages WHERE message_id = ?" (Only msgId)
+
+setPeerDecoyEnd :: DB.Connection -> User -> Contact -> UTCTime -> IO ()
+setPeerDecoyEnd db user ct t = updateContactDuress db user ct "peer_decoy_end = ?" (Only t)
+
+setPeerDecisionPending :: DB.Connection -> User -> Contact -> Bool -> IO ()
+setPeerDecisionPending db user ct pending = updateContactDuress db user ct "peer_decision_pending = ?" (Only $ BI pending)
 
 -- | The contact's decoy as this user's side of the chat shows it, while they are under duress.
 setPeerDecoyOpen :: DB.Connection -> User -> Contact -> [DecoyLine] -> IO ()
@@ -251,14 +288,83 @@ burnPeerDuress db user ct =
 lockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> (VaultFile -> Maybe VaultFile) -> IO (Either DuressError [VaultItem])
 lockOwnHistory db user ct key vaults vaultFile = do
   items <- getVaultItems db user ct
-  let kept = fitVault $ map (\i@VaultItem {file} -> i {file = vaultFile =<< file}) items
-  resealVault key (LB.toStrict $ J.encode kept) vaults >>= \case
+  resealVault key (vaultContent vaultFile items) vaults >>= \case
     Left e -> pure $ Left e
     Right vaults' -> do
-      deleteContactCIs db user ct
-      deleteUntaggedItems db user ct
+      deleteChatItems db user ct
       setOwnSession db user ct vaults' Nothing
       pure $ Right items
+
+-- | As lockOwnHistory while the chat shows the contact's made-up history: that is kept in mirror_vault,
+-- and this user's own items, kept in real_local, go into the session's vault.
+lockOwnHistoryMirrored :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> (VaultFile -> Maybe VaultFile) -> VaultKey -> [VaultItem] -> IO (Either DuressError ())
+lockOwnHistoryMirrored db user ct key vaults vaultFile mKey real = do
+  shown <- getVaultItems db user ct
+  vaults_ <- resealVault key (vaultContent vaultFile real) vaults
+  mirror_ <- sealItems mKey shown
+  case (,) <$> vaults_ <*> mirror_ of
+    Left e -> pure $ Left e
+    Right (vaults', mirror) -> do
+      deleteChatItems db user ct
+      setOwnSession db user ct vaults' Nothing
+      setMirror db user ct True mKey (Just mirror) Nothing
+      pure $ Right ()
+
+vaultContent :: (VaultFile -> Maybe VaultFile) -> [VaultItem] -> ByteString
+vaultContent vaultFile = LB.toStrict . J.encode . fitVault . map (\i@VaultItem {file} -> i {file = vaultFile =<< file})
+
+deleteChatItems :: DB.Connection -> User -> Contact -> IO ()
+deleteChatItems db user ct = deleteContactCIs db user ct >> deleteUntaggedItems db user ct
+
+-- | The contact unlocked under duress: this user's chat shows the made-up history, with its new lines,
+-- until the contact unlocks with a code word. This user's own items are kept in real_local while it is
+-- shown; while this user's own chat is locked, nothing is shown, and the made-up history waits in mirror_vault.
+showMirror :: DB.Connection -> User -> Contact -> [VaultItem] -> IO (Either DuressError ())
+showMirror db user ct newItems =
+  getContactDuress db user ct >>= \case
+    Nothing -> pure $ Right ()
+    Just ContactDuress {ownVaults, sessionKey, mirrorActive, mirrorKey, mirrorVault, realLocal} -> do
+      mKey <- maybe newLocalKey pure mirrorKey
+      let shown = isNothing ownVaults || isJust sessionKey
+          prior = fromMaybe [] $ openItems mKey =<< mirrorVault
+      if
+        | mirrorActive && shown -> Right <$> mapM_ (restoreVaultItem db user ct) newItems
+        | mirrorActive -> sealItems mKey (prior <> newItems) >>= mapM (\mv -> setMirror db user ct True mKey (Just mv) realLocal)
+        | shown -> do
+            real <- getVaultItems db user ct
+            sealItems mKey real >>= mapM (\rl -> do
+              deleteChatItems db user ct
+              mapM_ (restoreVaultItem db user ct) (prior <> newItems)
+              setMirror db user ct True mKey Nothing (Just rl))
+        | otherwise -> sealItems mKey (prior <> newItems) >>= mapM (\mv -> setMirror db user ct True mKey (Just mv) Nothing)
+
+-- | The contact unlocked with a code word: this user's own items come back, and the made-up history,
+-- with the messages of the duress session, waits in mirror_vault for the next time.
+hideMirror :: DB.Connection -> User -> Contact -> IO (Either DuressError ())
+hideMirror db user ct =
+  getContactDuress db user ct >>= \case
+    Just ContactDuress {ownVaults, sessionKey, mirrorActive = True, mirrorKey = Just mKey, mirrorVault, realLocal}
+      | isNothing ownVaults || isJust sessionKey -> do
+          shown <- getVaultItems db user ct
+          sealItems mKey shown >>= mapM (\mv -> do
+            deleteChatItems db user ct
+            mapM_ (restoreVaultItem db user ct) (fromMaybe [] $ openItems mKey =<< realLocal)
+            setMirror db user ct False mKey (Just mv) Nothing)
+      | otherwise -> Right <$> setMirror db user ct False mKey mirrorVault Nothing
+    _ -> pure $ Right ()
+
+setMirror :: DB.Connection -> User -> Contact -> Bool -> VaultKey -> Maybe ByteString -> Maybe ByteString -> IO ()
+setMirror db user ct active mKey mv rl =
+  updateContactDuress db user ct "mirror_active = ?, mirror_key = ?, mirror_vault = ?, real_local = ?" (BI active, Binary $ vaultKeyBytes mKey, Binary <$> mv, Binary <$> rl)
+
+sealItems :: VaultKey -> [VaultItem] -> IO (Either DuressError ByteString)
+sealItems k = sealLocal k . LB.toStrict . J.encode
+
+openItems :: VaultKey -> ByteString -> Maybe [VaultItem]
+openItems k b = J.decodeStrict =<< openLocal k b
+
+newLocalKey :: IO VaultKey
+newLocalKey = fromMaybe (error "vault key length") . vaultKeyFromBytes <$> getRandomBytes 32
 
 -- | The newest items whose encoding fits a vault, oldest first. An item that does not fit with its file
 -- is kept without it; the first item that does not fit at all ends the history.
@@ -278,15 +384,25 @@ fitVault = go (maxVaultContent - 2) [] . reverse
 -- time has passed. restoreFile writes a kept file back and gives its record. Items received while the
 -- chat was locked stay, and restored items sort before them by their original creation time.
 -- False when the vault does not decode: the chat stays locked, so the next lock does not overwrite it.
-unlockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> ByteString -> (VaultFile -> IO (Maybe VaultFile)) -> IO Bool
-unlockOwnHistory db user ct key vaults history restoreFile = do
+-- extra are the new made-up lines the contact sent with the key, none with the real key. While the
+-- contact is under duress, the restored items are kept in real_local and the made-up history is shown.
+unlockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> ByteString -> (VaultFile -> IO (Maybe VaultFile)) -> [VaultItem] -> IO Bool
+unlockOwnHistory db user ct key vaults history restoreFile extra = do
   now <- getCurrentTime
   case if B.null history then Just [] else J.decodeStrict history of
     Nothing -> pure False
     Just items -> do
-      forM_ (filter (\VaultItem {timedDeleteAt} -> maybe True (> now) timedDeleteAt) items) $ \i@VaultItem {file} -> do
+      restored <- forM (filter (\VaultItem {timedDeleteAt} -> maybe True (> now) timedDeleteAt) items <> extra) $ \i@VaultItem {file} -> do
         file' <- maybe (pure Nothing) restoreFile file
-        restoreVaultItem db user ct i {file = file'}
+        pure i {file = file'}
+      getContactDuress db user ct >>= \case
+        Just ContactDuress {mirrorActive = True, mirrorKey = Just mKey, mirrorVault} ->
+          sealItems mKey restored >>= \case
+            Right rl -> do
+              mapM_ (restoreVaultItem db user ct) (fromMaybe [] $ openItems mKey =<< mirrorVault)
+              setMirror db user ct True mKey Nothing (Just rl)
+            Left _ -> mapM_ (restoreVaultItem db user ct) restored
+        _ -> mapM_ (restoreVaultItem db user ct) restored
       setOwnSession db user ct vaults (Just key)
       pure True
 
@@ -387,7 +503,10 @@ getMsgItemTimes db User {userId} Contact {contactId} =
 -- | Decoy lines in the stored form of delivered and read text messages, each with a fresh shared
 -- message ID as real items have, so the decoy's items read like the chat's own.
 decoyHistory :: [DecoyLine] -> IO ByteString
-decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
+decoyHistory ls = LB.toStrict . J.encode <$> decoyItems ls
+
+decoyItems :: [DecoyLine] -> IO [VaultItem]
+decoyItems = mapM toItem
   where
     toItem DecoyLine {decoySent, decoyText, decoyTs} = do
       -- as real shared message IDs: base64 of 12 random bytes

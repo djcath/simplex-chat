@@ -85,7 +85,7 @@ import Simplex.Chat.ProfileGenerator (generateRandomProfile)
 import Simplex.Chat.Protocol
 import Simplex.Chat.Remote
 import Simplex.Chat.Remote.Types
-import Simplex.Chat.Library.Duress (acceptDuressSetup, getDuressDecoy, getDuressInfo, lockAllDuressChats, lockDuressChat, sendDuressUnlockIfLocked, setDuressPhrases)
+import Simplex.Chat.Library.Duress (acceptDuressSetup, answerDuressDecision, getDuressDecoy, getDuressInfo, lockAllDuressChats, lockDuressChat, sendDuressUnlockIfLocked, setDuressPhrases)
 import Simplex.Chat.Library.Internal
 import Simplex.Chat.Stats
 import Simplex.Chat.Store
@@ -2195,6 +2195,10 @@ processChatCommand cxt nm = \case
   APIAcceptDuressSetup contactId -> withUser $ \user -> do
     ct <- withFastStore $ \db -> getContact db cxt user contactId
     acceptDuressSetup user ct
+    ok user
+  APIAnswerDuressUnlock contactId realHistory -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    answerDuressDecision user ct realHistory
     ok user
   APIGetDuressDecoy contactId -> withUser $ \user -> do
     ct <- withFastStore $ \db -> getContact db cxt user contactId
@@ -7142,6 +7146,7 @@ chatCommandP =
       "/_duress burn @" *> (APIBurnDuressKey <$> A.decimal),
       "/_duress clear @" *> (APIClearDuressAlert <$> A.decimal),
       "/_duress accept @" *> (APIAcceptDuressSetup <$> A.decimal),
+      "/_duress answer @" *> (APIAnswerDuressUnlock <$> A.decimal <* A.space <*> ("real" $> True <|> "fake" $> False)),
       "/_duress decoy @" *> (APIGetDuressDecoy <$> A.decimal),
       "/_duress info @" *> (APIGetDuressInfo <$> A.decimal),
       "/_duress alerts " *> (APIGetDuressAlerts <$> A.decimal),

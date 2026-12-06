@@ -552,6 +552,7 @@ data ChatCommand
   | APIBurnDuressKey ContactId
   | APIClearDuressAlert ContactId
   | APIAcceptDuressSetup ContactId
+  | APIAnswerDuressUnlock {contactId :: ContactId, realHistory :: Bool}
   | APIGetDuressDecoy ContactId
   | APIGetDuressInfo ContactId
   | APIGetDuressAlerts UserId
@@ -1024,6 +1025,7 @@ data ChatEvent
   | CEvtContactDeletedByContact {user :: User, contact :: Contact}
   | CEvtContactDuressSetup {user :: User, contact :: Contact}
   | CEvtContactDuressChanged {user :: User, contact :: Contact}
+  | CEvtContactDuressNoWord {user :: User, contact :: Contact}
   | CEvtContactDuressAlert {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
   | CEvtDuressChatUnlocked {user :: User, contact :: Contact}
   | CEvtDuressChatLocked {user :: User, contact :: Contact}
@@ -1332,7 +1334,9 @@ data DuressInfo = DuressInfo
     contactPhrasesChanged :: Bool,
     contactAlert :: Bool,
     chatProtected :: Bool,
-    chatLocked :: Bool
+    chatLocked :: Bool,
+    -- | the contact's unlock had no code word, and waits for this user's answer
+    contactUnlockPending :: Bool
   }
   deriving (Show)
 

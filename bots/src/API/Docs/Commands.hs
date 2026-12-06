@@ -364,6 +364,7 @@ undocumentedCommands =
     "APIAbortSwitchGroupMember",
     "APIAcceptConditions",
     "APIAcceptDuressSetup",
+    "APIAnswerDuressUnlock",
     "APIAckBadgeAlert",
     "APIActivateChat",
     "APIAddGroupShortLink",

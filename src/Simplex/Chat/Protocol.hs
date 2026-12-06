@@ -533,7 +533,7 @@ data ChatMsgEvent (e :: MsgEncoding) where
   XInfoProbeOk :: Probe -> ChatMsgEvent 'Json
   XDuressSetup :: DuressSetup -> ChatMsgEvent 'Json
   XDuressUnlock :: B64UrlByteString -> ChatMsgEvent 'Json
-  XDuressKey :: B64UrlByteString -> ChatMsgEvent 'Json
+  XDuressKey :: B64UrlByteString -> Maybe B64UrlByteString -> ChatMsgEvent 'Json
   XDuressCheck :: ChatMsgEvent 'Json
   XDuressDecoy :: B64UrlByteString -> ChatMsgEvent 'Json
   XCallInv :: CallId -> CallInvitation -> ChatMsgEvent 'Json
@@ -1439,7 +1439,7 @@ toCMEventTag msg = case msg of
   XInfoProbeOk _ -> XInfoProbeOk_
   XDuressSetup _ -> XDuressSetup_
   XDuressUnlock _ -> XDuressUnlock_
-  XDuressKey _ -> XDuressKey_
+  XDuressKey _ _ -> XDuressKey_
   XDuressCheck -> XDuressCheck_
   XDuressDecoy _ -> XDuressDecoy_
   XCallInv _ _ -> XCallInv_
@@ -1640,7 +1640,7 @@ appJsonToCM fwdDepth AppMessageJson {v, msgId, event, params} = do
       XInfoProbeOk_ -> XInfoProbeOk <$> p "probe"
       XDuressSetup_ -> XDuressSetup <$> p "setup"
       XDuressUnlock_ -> XDuressUnlock <$> p "wrappedKeys"
-      XDuressKey_ -> XDuressKey <$> p "vaultKey"
+      XDuressKey_ -> XDuressKey <$> p "vaultKey" <*> opt "additions"
       XDuressCheck_ -> pure XDuressCheck
       XDuressDecoy_ -> XDuressDecoy <$> p "decoy"
       XCallInv_ -> XCallInv <$> p "callId" <*> p "invitation"
@@ -1719,7 +1719,7 @@ chatToAppMessage chatMsg@ChatMessage {chatVRange, msgId, chatMsgEvent} = case en
       XInfoProbeOk probe -> o ["probe" .= probe]
       XDuressSetup setup -> o ["setup" .= setup]
       XDuressUnlock wrappedKeys -> o ["wrappedKeys" .= wrappedKeys]
-      XDuressKey vaultKey -> o ["vaultKey" .= vaultKey]
+      XDuressKey vaultKey additions -> o $ ("additions" .=? additions) ["vaultKey" .= vaultKey]
       XDuressCheck -> JM.empty
       XDuressDecoy decoy -> o ["decoy" .= decoy]
       XCallInv callId inv -> o ["callId" .= callId, "invitation" .= inv]

@@ -10,6 +10,7 @@ import Control.Concurrent.STM (newTVarIO)
 import Control.Monad.Except (runExceptT)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as LB
+import Data.List (sort)
 import Data.Time.Clock (addUTCTime, getCurrentTime)
 import Simplex.Chat.Controller (ChatConfig (..), ChatHooks (..), defaultChatHooks)
 import Simplex.Chat.Options (ChatOpts (..))
@@ -28,13 +29,15 @@ import Database.SQLite.Simple (Only (..))
 
 chatDuressTests :: SpecWith TestParams
 chatDuressTests = do
-  it "clear phrase unlocks without alert, duress and wrong phrases alert the contact" testDuressUnlock
-  it "clear phrases can be used again" testDuressClearPhraseReused
+  it "clear word unlocks without alert, the duress word alerts the contact" testDuressUnlock
+  it "without a code word the contact decides, and a later message with the word answers" testDuressNoWord
+  it "the code word counts only as the first word" testDuressFirstWordOnly
+  it "clear words can be used again" testDuressClearPhraseReused
   it "contact can force a relock" testDuressRequestCheck
   it "phrases need a verified contact" testDuressNeedsVerification
   it "changed phrases apply only after the contact accepts them" testDuressChangedPhrases
-  it "history leaves the database on lock and only the clear phrase brings it back" testDuressHistory
-  it "contact sees the decoy the user's screen shows, only after a duress unlock" testDuressContactSeesDecoy
+  it "history leaves the database on lock and only the clear word brings it back" testDuressHistory
+  it "under duress the contact's chat shows the made-up history until a clear unlock" testDuressContactSeesDecoy
   it "apps read the duress state, the contacts under duress, and lock all chats at once" testDuressAppState
   it "duress app fixtures" testDuressAppFixtures
   it "small files are kept only inside the vault while the chat is locked" testDuressSealsFiles
@@ -44,33 +47,77 @@ testDuressUnlock =
   testChat2 aliceProfile bobProfile $ \alice bob -> do
     setupDuress alice bob
     lockChat alice
-    alice #> "@bob hey, silver canoe at 6?"
-    bob <# "alice> hey, \8226\8226\8226 \8226\8226\8226 at 6?"
+    alice #> "@bob canoe at 6?"
+    bob <# "alice> \8226\8226\8226 at 6?"
     alice <## "bob: chat unlocked"
     lockChat alice
-    alice #> "@bob blue whale bay, how are you"
+    alice #> "@bob whale, how are you"
     bob <## "alice: duress"
-    bob <# "alice> blue whale bay, how are you"
-    alice <## "bob: chat unlocked"
-    lockChat alice
-    alice #> "@bob hello"
-    bob <## "alice: duress"
-    bob <# "alice> hello"
+    bob <# "alice> whale, how are you"
     alice <## "bob: chat unlocked"
     bob ##> "/_duress clear @2"
     bob <## "ok"
+
+testDuressNoWord :: HasCallStack => TestParams -> IO ()
+testDuressNoWord =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    -- bob answers with the real history: no alert
+    lockChat alice
+    alice #> "@bob hello"
+    bob <## "alice: unlock without a code word, answer with /_duress answer @2 real|fake"
+    bob <# "alice> hello"
+    bob ##> "/_duress info @2"
+    bob <## "alice: duress"
+    bob <## "own phrases: yes, contact phrases: yes, changed: no"
+    bob <## "alert: no, protected: yes, locked: no"
+    bob ##> "/_duress answer @2 real"
+    bob <## "ok"
+    alice <## "bob: chat unlocked"
+    -- bob answers with the made-up history, as for the duress word
+    lockChat alice
+    alice #> "@bob hi again"
+    bob <## "alice: unlock without a code word, answer with /_duress answer @2 real|fake"
+    bob <# "alice> hi again"
+    bob ##> "/_duress answer @2 fake"
+    bob <### ["alice: duress", "ok"]
+    alice <## "bob: chat unlocked"
+    -- no answer yet: a later message with the code word answers it, and bob is asked only once
+    lockChat alice
+    alice #> "@bob are you there?"
+    bob <## "alice: unlock without a code word, answer with /_duress answer @2 real|fake"
+    bob <# "alice> are you there?"
+    alice #> "@bob still waiting"
+    bob <# "alice> still waiting"
+    alice #> "@bob kettle, sorry"
+    bob <# "alice> \8226\8226\8226, sorry"
+    alice <## "bob: chat unlocked"
+    bob ##> "/_duress answer @2 real"
+    bob <## "bad chat command: no unlock to answer"
+
+testDuressFirstWordOnly :: HasCallStack => TestParams -> IO ()
+testDuressFirstWordOnly =
+  testChat2 aliceProfile bobProfile $ \alice bob -> do
+    setupDuress alice bob
+    lockChat alice
+    alice #> "@bob see you at the canoe"
+    bob <## "alice: unlock without a code word, answer with /_duress answer @2 real|fake"
+    bob <# "alice> see you at the canoe"
+    alice #> "@bob Canoe!"
+    bob <# "alice> \8226\8226\8226!"
+    alice <## "bob: chat unlocked"
 
 testDuressClearPhraseReused :: HasCallStack => TestParams -> IO ()
 testDuressClearPhraseReused =
   testChat2 aliceProfile bobProfile $ \alice bob -> do
     setupDuress alice bob
     lockChat alice
-    alice #> "@bob orange kettle later?"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226 later?"
+    alice #> "@bob kettle later?"
+    bob <# "alice> \8226\8226\8226 later?"
     alice <## "bob: chat unlocked"
     lockChat alice
-    alice #> "@bob orange kettle later?"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226 later?"
+    alice #> "@bob kettle later?"
+    bob <# "alice> \8226\8226\8226 later?"
     alice <## "bob: chat unlocked"
     -- no alert for the second use
     bob ##> "/_duress info @2"
@@ -85,8 +132,8 @@ testDuressRequestCheck =
     bob ##> "/_duress check @2"
     bob <## "ok"
     alice <## "bob: chat locked"
-    alice #> "@bob silver canoe, all fine"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226, all fine"
+    alice #> "@bob canoe, all fine"
+    bob <# "alice> \8226\8226\8226, all fine"
     alice <## "bob: chat unlocked"
 
 testDuressNeedsVerification :: HasCallStack => TestParams -> IO ()
@@ -100,19 +147,18 @@ testDuressChangedPhrases :: HasCallStack => TestParams -> IO ()
 testDuressChangedPhrases =
   testChat2 aliceProfile bobProfile $ \alice bob -> do
     setupDuress alice bob
-    alice ##> "/_duress set @2 {\"clearWords\":[\"purple lamp post\"],\"duressWords\":\"grey stone wall\"}"
+    alice ##> "/_duress set @2 {\"clearWords\":[\"lantern\"],\"duressWords\":\"pebble\"}"
     alice <## "ok"
     bob <## "alice: new duress phrases, accept them in person"
     lockChat alice
-    alice #> "@bob purple lamp post"
-    bob <## "alice: duress"
-    bob <# "alice> purple lamp post"
-    alice <## "bob: chat unlocked"
+    -- not accepted yet: the new word is no code word
+    alice #> "@bob lantern"
+    bob <## "alice: unlock without a code word, answer with /_duress answer @2 real|fake"
+    bob <# "alice> lantern"
     bob ##> "/_duress accept @2"
     bob <## "ok"
-    lockChat alice
-    alice #> "@bob purple lamp post again"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226 \8226\8226\8226 again"
+    alice #> "@bob lantern again"
+    bob <# "alice> \8226\8226\8226 again"
     alice <## "bob: chat unlocked"
     bob ##> "/_duress accept @2"
     bob <## "bad chat command: no new duress phrases to accept"
@@ -128,15 +174,16 @@ testDuressHistory =
     realHistory <- getChat alice
     lockChat alice
     getChat alice `shouldReturn` [(1, "chat banner")]
-    -- duress: the decoy vault opens, with none of the real messages; the contact is minutes old,
-    -- so its generated small talk, which stays within the chat's lifetime, is short or empty
-    alice #> "@bob blue whale bay"
+    -- duress: the decoy vault opens, with none of the real messages, and new made-up lines for the
+    -- messages since setup
+    alice #> "@bob whale"
     bob <## "alice: duress"
-    bob <# "alice> blue whale bay"
+    bob <# "alice> whale"
     alice <## "bob: chat unlocked"
     decoy <- getChat alice
     take 1 decoy `shouldBe` [(1, "chat banner")]
-    last decoy `shouldBe` (1, "blue whale bay")
+    last decoy `shouldBe` (1, "whale")
+    length decoy > 2 `shouldBe` True
     any (`elem` decoy) [(1, "the real plan"), (0, "noted")] `shouldBe` False
     -- decoy items have shared message IDs and read flags as real items do
     withCCTransaction alice (\db -> DB.query_ db "SELECT DISTINCT length(shared_msg_id) FROM chat_items WHERE shared_msg_id IS NOT NULL") `shouldReturn` [Only (16 :: Int)]
@@ -146,16 +193,18 @@ testDuressHistory =
     lockChat alice
     getChat alice `shouldReturn` [(1, "chat banner")]
     -- clear: the real vault opens; the duress session stays in the decoy vault
-    alice #> "@bob silver canoe"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226"
+    alice #> "@bob canoe"
+    bob <# "alice> \8226\8226\8226"
     alice <## "bob: chat unlocked"
-    getChat alice `shouldReturn` (realHistory <> [(1, "silver canoe")])
+    getChat alice `shouldReturn` (realHistory <> [(1, "canoe")])
     lockChat alice
-    alice #> "@bob red herring"
+    alice #> "@bob whale again"
     bob <## "alice: duress"
-    bob <# "alice> red herring"
+    bob <# "alice> whale again"
     alice <## "bob: chat unlocked"
-    getChat alice `shouldReturn` (decoy <> [(1, "just small talk"), (1, "red herring")])
+    decoy' <- getChat alice
+    all (`elem` decoy') (decoy <> [(1, "just small talk"), (1, "whale again")]) `shouldBe` True
+    any (`elem` decoy') [(1, "the real plan"), (0, "noted"), (1, "canoe")] `shouldBe` False
   where
     getChat :: HasCallStack => TestCC -> IO [(Int, String)]
     getChat cc = do
@@ -170,30 +219,32 @@ testDuressContactSeesDecoy =
     threeWeeksAgo <- addUTCTime (-21 * 86400) <$> getCurrentTime
     withCCTransaction alice $ \db -> DB.execute db "UPDATE contacts SET created_at = ? WHERE contact_id = 2" (Only threeWeeksAgo)
     setupDuress_ alice bob
-    getDecoy bob `shouldReturn` []
+    alice #> "@bob the real plan"
+    bob <# "alice> the real plan"
+    bobReal <- getChat bob
     lockChat alice
-    alice #> "@bob silver canoe"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226"
-    alice <## "bob: chat unlocked"
-    getDecoy bob `shouldReturn` []
-    lockChat alice
-    alice #> "@bob blue whale bay"
+    alice #> "@bob whale"
     bob <## "alice: duress"
-    bob <# "alice> blue whale bay"
+    bob <# "alice> whale"
     alice <## "bob: chat unlocked"
+    -- bob's own chat shows alice's made-up history, mirrored: what alice sent, bob received
     aliceScreen <- getChat alice
-    bobDecoy <- getDecoy bob
-    length bobDecoy >= 12 `shouldBe` True
-    -- bob's lines are alice's decoy, mirrored: what alice sent, bob received
-    map (\(d, t) -> (1 - d, t)) bobDecoy `shouldBe` filter (`notElem` [(1, "chat banner"), (1, "blue whale bay")]) aliceScreen
+    bobScreen <- getChat bob
+    length bobScreen >= 12 `shouldBe` True
+    (0, "the real plan") `elem` bobScreen `shouldBe` False
+    sort (map (\(d, t) -> (1 - d, t)) $ filter (/= (1, "chat banner")) bobScreen) `shouldBe` sort (filter (/= (1, "chat banner")) aliceScreen)
+    bob #> "@alice ok, see you"
+    alice <# "bob> ok, see you"
+    -- dismissing the alert keeps the made-up history until alice unlocks with a code word
     bob ##> "/_duress clear @2"
     bob <## "ok"
-    getDecoy bob `shouldReturn` []
+    ((0, "the real plan") `elem`) <$> getChat bob `shouldReturn` False
+    lockChat alice
+    alice #> "@bob canoe"
+    bob <# "alice> \8226\8226\8226"
+    alice <## "bob: chat unlocked"
+    getChat bob `shouldReturn` (bobReal <> [(0, "\8226\8226\8226")])
   where
-    getDecoy :: HasCallStack => TestCC -> IO [(Int, String)]
-    getDecoy cc = do
-      cc ##> "/_duress decoy @2"
-      read <$> getTermLine cc
     getChat :: HasCallStack => TestCC -> IO [(Int, String)]
     getChat cc = do
       cc ##> "/_get chat @2 count=100"
@@ -222,9 +273,9 @@ testDuressAppState =
     alice <## "alert: no, protected: yes, locked: yes"
     bob ##> "/_duress alerts 1"
     bob <## "duress alerts: []"
-    alice #> "@bob blue whale bay"
+    alice #> "@bob whale"
     bob <## "alice: duress"
-    bob <# "alice> blue whale bay"
+    bob <# "alice> whale"
     alice <## "bob: chat unlocked"
     bob ##> "/_duress alerts 1"
     bob <## "duress alerts: [2]"
@@ -249,17 +300,17 @@ testDuressAppFixtures ps = do
       setupDuress alice bob
       eventsFixture "duress/owner-events" aliceEvents $ do
         lockChat alice
-        alice #> "@bob silver canoe"
-        bob <# "alice> \8226\8226\8226 \8226\8226\8226"
+        alice #> "@bob canoe"
+        bob <# "alice> \8226\8226\8226"
         alice <## "bob: chat unlocked"
-      withCCTransaction alice (\db -> DB.query db "SELECT item_status FROM chat_items WHERE item_text = ?" (Only ("silver canoe" :: String))) `shouldEventuallyReturn` [Only ("snd_rcvd ok complete" :: String)]
+      withCCTransaction alice (\db -> DB.query db "SELECT item_status FROM chat_items WHERE item_text = ?" (Only ("canoe" :: String))) `shouldEventuallyReturn` [Only ("snd_rcvd ok complete" :: String)]
       -- the apps lock an unlock that comes while the chat is not in front
       apiFixture "duress/owner" alice [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_get chat @2 count=1", "/_duress info @2", "/_duress lock @2"]}
       alice <## "bob: chat locked"
       eventsFixture "duress/contact-events" bobEvents $ do
-        alice #> "@bob blue whale bay"
+        alice #> "@bob whale"
         bob <## "alice: duress"
-        bob <# "alice> blue whale bay"
+        bob <# "alice> whale"
         alice <## "bob: chat unlocked"
       apiFixture "duress/contact" bob [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_duress info @2", "/_duress alerts 1", "/_duress decoy @2"]}
 
@@ -281,16 +332,16 @@ testDuressSealsFiles =
     -- the file is kept only inside the vault: none of the chat's files stays in the folder
     listDirectory aliceFiles `shouldReturn` []
     -- duress: nothing of the file comes back
-    alice #> "@bob blue whale bay"
+    alice #> "@bob whale"
     bob <## "alice: duress"
-    bob <# "alice> blue whale bay"
+    bob <# "alice> whale"
     alice <## "bob: chat unlocked"
     fileRecords alice `shouldReturn` []
     listDirectory aliceFiles `shouldReturn` []
     lockChat alice
     -- clear: the file is written back, encrypted with a new key under a new name
-    alice #> "@bob silver canoe"
-    bob <# "alice> \8226\8226\8226 \8226\8226\8226"
+    alice #> "@bob canoe"
+    bob <# "alice> \8226\8226\8226"
     alice <## "bob: chat unlocked"
     [(path, Just key, Just nonce)] <- fileRecords alice
     listDirectory aliceFiles `shouldReturn` [path]
@@ -310,7 +361,7 @@ setupDuress_ alice bob = do
   alice ##> setPhrasesCmd
   alice <## "ok"
   bob <## "alice: duress phrases received"
-  bob ##> "/_duress set @2 {\"clearWords\":[\"green tea pot\"],\"duressWords\":\"red fox runs\"}"
+  bob ##> "/_duress set @2 {\"clearWords\":[\"teapot\"],\"duressWords\":\"foxes\"}"
   bob <## "ok"
   alice <## "bob: duress phrases received"
   where
@@ -324,7 +375,7 @@ setupDuress_ alice bob = do
       cc2 <## "connection verified"
 
 setPhrasesCmd :: String
-setPhrasesCmd = "/_duress set @2 {\"clearWords\":[\"orange kettle\",\"silver canoe\"],\"duressWords\":\"blue whale bay\"}"
+setPhrasesCmd = "/_duress set @2 {\"clearWords\":[\"kettle\",\"canoe\"],\"duressWords\":\"whale\"}"
 
 lockChat :: HasCallStack => TestCC -> IO ()
 lockChat alice = do
