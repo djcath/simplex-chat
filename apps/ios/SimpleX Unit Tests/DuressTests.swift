@@ -34,15 +34,32 @@ final class DuressTests: RecordedAPITestCase {
         XCTAssertEqual(ChatModel.shared.im.reversedChatItems.count, 0)
         await processReceivedMsg(events[1])
         try await assertRequested { $0.hasPrefix("/_get chat @2 initial=") }
-        XCTAssertEqual(ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text), ["silver canoe"])
+        XCTAssertEqual(ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text), ["canoe"])
     }
 
     @MainActor
-    func testAlertMarksTheContact() async throws {
+    func testAlertMarksTheContactAndLoadsTheMadeUpHistory() async throws {
+        try recorded("duress/contact")
         let events = try recordedEvents("duress/contact-events")
         guard case let .contactDuressAlert(_, contact, _) = events[0] else { return XCTFail("\(events[0].responseType)") }
         await processReceivedMsg(events[0])
         XCTAssertEqual(ChatModel.shared.duressAlertContactIds, [contact.contactId])
+        try await assertRequested { $0 == "/_get chat @2 count=1" }
+    }
+
+    @MainActor
+    func testUnlockWithoutWordIsAnsweredAndTheRealHistoryReturns() async throws {
+        try recorded("duress/decision")
+        let events = try recordedEvents("duress/decision-events")
+        guard case .contactDuressNoWord = events[0] else { return XCTFail("\(events[0].responseType)") }
+        await processReceivedMsg(events[0])
+        let info = try await apiGetDuressInfo(2)
+        XCTAssertTrue(info.contactUnlockPending)
+        try await apiAnswerDuressUnlock(2, realHistory: true)
+        try await assertRequested { $0 == "/_duress answer @2 real" }
+        guard case .contactDuressRestored = events[1] else { return XCTFail("\(events[1].responseType)") }
+        await processReceivedMsg(events[1])
+        try await assertRequested { $0 == "/_get chat @2 count=1" }
     }
 
     @MainActor
@@ -73,22 +90,21 @@ final class DuressTests: RecordedAPITestCase {
     }
 
     func testTerminalLogHidesThePhrases() {
-        let cmd = ChatCommand.apiSetDuressPhrases(contactId: 2, phrases: DuressPhrases(clearWords: ["orange kettle", "silver canoe"], duressWords: "blue whale bay"))
-        XCTAssertTrue(cmd.cmdString.contains("silver canoe"))
+        let cmd = ChatCommand.apiSetDuressPhrases(contactId: 2, phrases: DuressPhrases(clearWords: ["kettle", "canoe"], duressWords: "whale"))
+        XCTAssertTrue(cmd.cmdString.contains("canoe"))
         let logged = cmd.obfuscated.cmdString
-        for word in ["orange", "kettle", "silver", "canoe", "blue", "whale", "bay"] {
+        for word in ["kettle", "canoe", "whale"] {
             XCTAssertFalse(logged.contains(word), word)
         }
     }
 
     func testPhraseRules() {
-        XCTAssertTrue(validDuressPhrase("Silver canoe!"))
-        XCTAssertFalse(validDuressPhrase("canoe"))
-        XCTAssertFalse(validDuressPhrase("a b c"))
-        XCTAssertFalse(validDuressPhrase("one two three four five"))
-        XCTAssertTrue(validDuressPhrases(["orange kettle", "silver canoe"], "blue whale bay"))
-        XCTAssertFalse(validDuressPhrases(["silver canoe"], "Silver, canoe"))
-        XCTAssertFalse(validDuressPhrases([], "blue whale bay"))
+        XCTAssertTrue(validDuressPhrase("Canoe!"))
+        XCTAssertFalse(validDuressPhrase("pot"))
+        XCTAssertFalse(validDuressPhrase("silver canoe"))
+        XCTAssertTrue(validDuressPhrases(["kettle", "canoe"], "whale"))
+        XCTAssertFalse(validDuressPhrases(["canoe"], "Canoe,"))
+        XCTAssertFalse(validDuressPhrases([], "whale"))
     }
 
     func testIdleLockWaitsForTheWholeTimeoutAndNeverIsOff() {

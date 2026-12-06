@@ -172,6 +172,7 @@ enum ChatCommand: ChatCmdProtocol {
     case apiGetDuressDecoy(contactId: Int64)
     case apiGetDuressInfo(contactId: Int64)
     case apiGetDuressAlerts(userId: Int64)
+    case apiAnswerDuressUnlock(contactId: Int64, realHistory: Bool)
     case apiAcceptContact(incognito: Bool, contactReqId: Int64)
     case apiRejectContact(contactReqId: Int64)
     // WebRTC calls
@@ -415,6 +416,7 @@ enum ChatCommand: ChatCmdProtocol {
             case let .apiGetDuressDecoy(contactId): return "/_duress decoy @\(contactId)"
             case let .apiGetDuressInfo(contactId): return "/_duress info @\(contactId)"
             case let .apiGetDuressAlerts(userId): return "/_duress alerts \(userId)"
+            case let .apiAnswerDuressUnlock(contactId, realHistory): return "/_duress answer @\(contactId) \(realHistory ? "real" : "fake")"
             case let .apiAcceptContact(incognito, contactReqId): return "/_accept incognito=\(onOff(incognito)) \(contactReqId)"
             case let .apiRejectContact(contactReqId): return "/_reject \(contactReqId)"
             case let .apiSendCallInvitation(contact, callType): return "/_call invite @\(contact.apiId) \(encodeJSON(callType))"
@@ -621,6 +623,7 @@ enum ChatCommand: ChatCmdProtocol {
             case .apiGetDuressDecoy: return "apiGetDuressDecoy"
             case .apiGetDuressInfo: return "apiGetDuressInfo"
             case .apiGetDuressAlerts: return "apiGetDuressAlerts"
+            case .apiAnswerDuressUnlock: return "apiAnswerDuressUnlock"
             case .apiAcceptContact: return "apiAcceptContact"
             case .apiRejectContact: return "apiRejectContact"
             case .apiSendCallInvitation: return "apiSendCallInvitation"
@@ -1279,6 +1282,8 @@ indirect enum ChatEvent: Decodable, ChatAPIResult {
     case contactDuressAlert(user: UserRef, contact: Contact, decoyLines: [DuressDecoyLine])
     case duressChatUnlocked(user: UserRef, contact: Contact)
     case duressChatLocked(user: UserRef, contact: Contact)
+    case contactDuressNoWord(user: UserRef, contact: Contact)
+    case contactDuressRestored(user: UserRef, contact: Contact)
     case groupMemberSwitch(user: UserRef, groupInfo: GroupInfo, member: GroupMember, switchProgress: SwitchProgress)
     case contactRatchetSync(user: UserRef, contact: Contact, ratchetSyncProgress: RatchetSyncProgress)
     case groupMemberRatchetSync(user: UserRef, groupInfo: GroupInfo, member: GroupMember, ratchetSyncProgress: RatchetSyncProgress)
@@ -1370,6 +1375,8 @@ indirect enum ChatEvent: Decodable, ChatAPIResult {
         case .contactDuressAlert: "contactDuressAlert"
         case .duressChatUnlocked: "duressChatUnlocked"
         case .duressChatLocked: "duressChatLocked"
+        case .contactDuressNoWord: "contactDuressNoWord"
+        case .contactDuressRestored: "contactDuressRestored"
         case .groupMemberSwitch: "groupMemberSwitch"
         case .contactRatchetSync: "contactRatchetSync"
         case .groupMemberRatchetSync: "groupMemberRatchetSync"
@@ -1455,6 +1462,8 @@ indirect enum ChatEvent: Decodable, ChatAPIResult {
         case let .contactDuressAlert(u, contact, decoyLines): return withUser(u, "contact: \(contact.id)\ndecoyLines: \(decoyLines.count)")
         case let .duressChatUnlocked(u, contact): return withUser(u, "contact: \(contact.id)")
         case let .duressChatLocked(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .contactDuressNoWord(u, contact): return withUser(u, "contact: \(contact.id)")
+        case let .contactDuressRestored(u, contact): return withUser(u, "contact: \(contact.id)")
         case let .groupMemberSwitch(u, groupInfo, member, switchProgress): return withUser(u, "groupInfo: \(String(describing: groupInfo))\nmember: \(String(describing: member))\nswitchProgress: \(String(describing: switchProgress))")
         case let .contactRatchetSync(u, contact, ratchetSyncProgress): return withUser(u, "contact: \(String(describing: contact))\nratchetSyncProgress: \(String(describing: ratchetSyncProgress))")
         case let .groupMemberRatchetSync(u, groupInfo, member, ratchetSyncProgress): return withUser(u, "groupInfo: \(String(describing: groupInfo))\nmember: \(String(describing: member))\nratchetSyncProgress: \(String(describing: ratchetSyncProgress))")
@@ -2820,4 +2829,5 @@ struct DuressInfo: Decodable, Equatable {
     var contactAlert: Bool
     var chatProtected: Bool
     var chatLocked: Bool
+    var contactUnlockPending: Bool = false
 }

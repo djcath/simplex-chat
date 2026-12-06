@@ -1513,6 +1513,10 @@ func apiAcceptDuressSetup(_ contactId: Int64) async throws {
     try await sendCommandOkResp(.apiAcceptDuressSetup(contactId: contactId))
 }
 
+func apiAnswerDuressUnlock(_ contactId: Int64, realHistory: Bool) async throws {
+    try await sendCommandOkResp(.apiAnswerDuressUnlock(contactId: contactId, realHistory: realHistory))
+}
+
 func apiGetDuressDecoy(_ contactId: Int64) async throws -> [DuressDecoyLine] {
     let r: ChatResponse2 = try await chatSendCmd(.apiGetDuressDecoy(contactId: contactId))
     if case let .contactDuressDecoy(_, _, decoyLines) = r { return decoyLines }
@@ -2764,6 +2768,10 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
         if contact.directOrUsed {
             NtfManager.shared.notifyContactConnected(user, contact)
+            // a new contact: offer the guided code word setup
+            if active(user) && !contact.isBot && !contact.verified {
+                await MainActor.run { offerDuressSetup(contact) }
+            }
         }
     case let .contactConnecting(user, contact):
         if active(user) && contact.directOrUsed {
@@ -3209,6 +3217,17 @@ func processReceivedMsg(_ res: ChatEvent) async {
     case let .contactDuressAlert(user, contact, _):
         if active(user) {
             await MainActor.run { _ = m.duressAlertContactIds.insert(contact.contactId) }
+            // the chat now shows the contact's made-up history
+            await reloadDirectChat(contact)
+            await MainActor.run { showDuressAlert(contact) }
+        }
+    case let .contactDuressNoWord(user, contact):
+        if active(user) {
+            await MainActor.run { showDuressDecisionAlert(contact) }
+        }
+    case let .contactDuressRestored(user, contact):
+        if active(user) {
+            await reloadDirectChat(contact)
         }
     case let .duressChatUnlocked(user, contact):
         DuressLock.shared.unlocked()
