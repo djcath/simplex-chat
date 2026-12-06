@@ -1585,7 +1585,7 @@ jobs:
 
   android-emu:
     needs: maybe-release
-    if: needs.maybe-release.outputs.android == 'true'
+    if: (github.repository == 'simplex-chat/simplex-chat' || vars.APP_WORKFLOWS == 'on') && needs.maybe-release.outputs.android == 'true'
     permissions:
       contents: read
       actions: read
@@ -1595,7 +1595,7 @@ jobs:
 
   desktop-linux:
     needs: maybe-release
-    if: needs.maybe-release.outputs.desktop-linux == 'true'
+    if: (github.repository == 'simplex-chat/simplex-chat' || vars.APP_WORKFLOWS == 'on') && needs.maybe-release.outputs.desktop-linux == 'true'
     permissions:
       contents: read
       actions: read
@@ -1603,7 +1603,7 @@ jobs:
 
   ios-sim:
     needs: maybe-release
-    if: needs.maybe-release.outputs.ios-sim == 'true' || ((needs.maybe-release.outputs.ios == 'true' || needs.maybe-release.outputs.core_changed == 'true') && github.event_name != 'push')
+    if: (github.repository == 'simplex-chat/simplex-chat' || vars.APP_WORKFLOWS == 'on') && (needs.maybe-release.outputs.ios-sim == 'true' || ((needs.maybe-release.outputs.ios == 'true' || needs.maybe-release.outputs.core_changed == 'true') && github.event_name != 'push'))
     permissions:
       contents: read
       actions: read
