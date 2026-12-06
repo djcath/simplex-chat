@@ -699,6 +699,8 @@ The core keeps the whole state of a chat's code words (plans/2026-12-05-duress-c
 | [`DuressDecoyView`](../../Shared/Views/Chat/DuressView.swift#L280) | The contact's decoy as the user's side sees it, from `apiGetDuressDecoy` |
 | [`DuressLock`](../../Shared/Views/Chat/DuressView.swift#L335) | Locks a direct chat when `ChatModel.chatId` leaves it (from ChatListView's `onChange`), every chat after the inactivity time without a touch (a recognizer on the key window that never recognizes, installed when the scene becomes active), and every chat on the panic gesture: press and hold "Chats" in `SubsStatusIndicator`, which also dismisses sheets and closes the open chat |
 
+Events: `duressChatLocked` also clears the chat console (`TerminalItems.clear`) and the chat's delivered notifications (`NtfManager.removeNotifications(chatId:)`). `duressChatUnlocked` for a chat that is not open, or while the app is not active, is locked again at once with `apiLockDuressChat`; it also lets the inactivity lock run again (`DuressLock.unlocked`).
+
 Locking on hiding: [SimpleXApp.swift](../../Shared/SimpleXApp.swift#L81) calls `apiLockAllDuressChatsSync` when the scene enters the background, before the chat is suspended. The alert cue is a faint ring on the contact's picture in [`ChatPreviewView`](../../Shared/Views/ChatList/ChatPreviewView.swift#L35).
 
 ## Source Files
