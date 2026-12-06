@@ -95,7 +95,7 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
-| `views/chatlist/ChatListView.kt` | PC1, PC28 | High | Main screen — chat list rendering and search |
+| `views/chatlist/ChatListView.kt` | PC1, PC28, PC36 | High | Main screen — chat list rendering and search |
 | `views/chatlist/GetStakeBanner.kt` | PC1 | Low | Crowdfunding banner and shared banner card chrome |
 | `views/chatlist/ChatListNavLinkView.kt` | PC1, PC2, PC3, PC28, PC34, PC35 | Medium | Navigation from chat list item to chat; chat menus with Archive and Delete and block |
 | `views/chatlist/ChatPreviewView.kt` | PC1, PC2, PC3, PC11, PC36 | Medium | Chat row preview rendering |
@@ -423,7 +423,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
 
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
-| `DesktopApp.kt` | PC1, PC2, PC3 | High | Desktop Compose window — window lifecycle, crash recovery |
+| `DesktopApp.kt` | PC1, PC2, PC3, PC36 | High | Desktop Compose window — window lifecycle, crash recovery |
 | `StoreWindowState.kt` | — | Low | Window position/size persistence |
 | `AppLinks.kt` | — | Medium | `simplexchat:` and `simplex:` links from launch arguments and macOS Apple Events |
 | `SingleInstance.kt` | — | Medium | Single-instance lock; forwards a second launch and its link to the running app |

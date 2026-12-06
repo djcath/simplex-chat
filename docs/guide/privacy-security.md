@@ -66,6 +66,8 @@ When your contact is under duress, open their info, tap **Code words**, then **S
 
 If your contact sets new code words, accept them only after checking with them in person: someone holding their phone could have set them.
 
+Code-word chats also lock after a time without use, 15 minutes by default: change it in **Code words**, **Lock after inactivity**. To lock them all at once, for example before handing your phone over, press and hold **Your chats** at the top of the chat list. On desktop you can also right-click it. On desktop, chats lock when you minimize the window, but not when you switch to another window.
+
 ## Database passphrase
 
 When installed, the app generates a random passphrase for the chat database and

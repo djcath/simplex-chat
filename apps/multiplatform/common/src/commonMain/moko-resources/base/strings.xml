@@ -826,6 +826,9 @@
   <string name="duress_chat_unlocked">Unlocked</string>
   <string name="duress_lock_now">Lock chat now</string>
   <string name="duress_your_code_words_footer">The chat locks when you leave it or the app. Its history stays on this device, sealed, and only %s's device can return the key: put a clear phrase in your first message to get your real history back. The duress phrase, or anything else, opens a made-up history and quietly warns them.</string>
+  <string name="duress_idle_lock">Lock after inactivity</string>
+  <string name="duress_idle_never">Never</string>
+  <string name="duress_panic_footer">To lock every code-word chat at once, press and hold "Your chats" at the top of the chat list, or right-click it on desktop.</string>
   <string name="duress_their_code_words">%s's code words</string>
   <string name="duress_show_their_screen">Show what their screen shows</string>
   <string name="duress_clear_warning">Clear warning</string>

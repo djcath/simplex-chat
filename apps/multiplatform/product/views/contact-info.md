@@ -89,13 +89,14 @@ Shown as a "Code words" row under the security code when the contact is verified
 | Set / Change code words | Opens `DuressPhrasesView`: 1 to 5 clear phrases and one duress phrase, 2 to 4 words each, masked; Save is enabled when they follow the core's rules |
 | This chat | Locked or Unlocked, once both sides have set code words |
 | Lock chat now | Locks the chat: its history leaves the database until the contact's device returns a key |
+| Lock after inactivity | 1, 5, 15 (default) or 30 minutes, or Never; one setting for the app |
 | Show what their screen shows | While the contact is under duress: their made-up history, as the user's side sees it (`DuressDecoyView`) |
 | Clear warning | Ends the alert and removes the ring from the contact's picture |
 | Accept new code words | When the contact set new phrases; confirmation asks to check in person first |
 | Ask them to unlock again | Locks the contact's chat on their device |
 | Destroy their history key | Confirmation, then the contact's vaults can never open again |
 
-A chat locks when the user leaves it and when the app is hidden (Android pause, desktop window focus loss). In the chat list, a contact under duress has a faint ring around their picture.
+A chat locks when the user leaves it, after the chosen time without a touch, click or key, when the Android app is hidden and when the desktop window is minimized. Pressing and holding "Your chats" in the chat list (or right-clicking it on desktop) closes the open chat and locks every code-word chat. In the chat list, a contact under duress has a faint ring around their picture.
 
 ### Developer Tools Section
 

@@ -16,10 +16,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import chat.simplex.common.AppLock
 import chat.simplex.common.model.*
+import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.ColumnWithScrollBar
 import chat.simplex.common.platform.chatModel
 import chat.simplex.common.ui.theme.*
@@ -30,6 +35,7 @@ import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
@@ -108,6 +114,8 @@ private fun DuressLayout(
   showDecoy: () -> Unit,
   clearAlert: () -> Unit,
   burnKey: () -> Unit,
+  idleLock: State<Int> = remember { appPrefs.duressIdleLock.state },
+  setIdleLock: (Int) -> Unit = { appPrefs.duressIdleLock.set(it) },
 ) {
   ColumnWithScrollBar {
     AppBarTitle(stringResource(MR.strings.duress_code_words))
@@ -126,8 +134,13 @@ private fun DuressLayout(
           SettingsActionItem(painterResource(MR.images.ic_lock), stringResource(MR.strings.duress_lock_now), click = lockChat)
         }
       }
+      if (info?.ownPhrasesSet == true) {
+        val options = remember { duressIdleLockOptions.map { it to duressIdleLockText(it) } }
+        ExposedDropDownSettingRow(stringResource(MR.strings.duress_idle_lock), options, idleLock, onSelected = setIdleLock)
+      }
     }
     SectionTextFooter(String.format(stringResource(MR.strings.duress_your_code_words_footer), contact.displayName))
+    if (info?.ownPhrasesSet == true) SectionTextFooter(stringResource(MR.strings.duress_panic_footer))
     SectionDividerSpaced()
 
     SectionView(String.format(stringResource(MR.strings.duress_their_code_words), contact.displayName).uppercase()) {
@@ -151,6 +164,9 @@ private fun DuressLayout(
     SectionBottomSpacer()
   }
 }
+
+private fun duressIdleLockText(t: Int): String =
+  if (t == 0) generalGetString(MR.strings.duress_idle_never) else generalGetString(MR.strings.la_minutes).format(t / 60)
 
 // The core enforces the same rules; checking here only keeps Save disabled until they hold.
 fun duressPhraseWords(phrase: String): List<String> =
@@ -246,6 +262,52 @@ private fun DuressDecoyLayout(name: String, lines: List<DuressDecoyLine>?) {
       }
     }
     SectionBottomSpacer()
+  }
+}
+
+fun lockAllDuressChats() {
+  if (chatModel.chatRunning.value == true) withBGApi { chatModel.controller.apiLockAllDuressChats(chatModel.remoteHostId()) }
+}
+
+// Panic gesture (press and hold "Your chats"): closes the open chat and every screen, and locks every chat.
+fun lockDuressChatsNow() {
+  ModalManager.closeAllModalsEverywhere()
+  chatModel.chatId.value = null
+  lockAllDuressChats()
+}
+
+object DuressIdle {
+  @Volatile var lastActivity: Long = AppLock.elapsedRealtime()
+  fun touch() { lastActivity = AppLock.elapsedRealtime() }
+}
+
+val duressIdleLockOptions = listOf(60, 300, 900, 1800, 0)
+
+fun duressIdleExpired(now: Long, lastActivity: Long, timeoutSec: Int): Boolean =
+  timeoutSec > 0 && now - lastActivity >= timeoutSec * 1000L
+
+fun Modifier.recordDuressActivity(): Modifier =
+  pointerInput(Unit) {
+    awaitPointerEventScope {
+      while (true) {
+        awaitPointerEvent(PointerEventPass.Initial)
+        DuressIdle.touch()
+      }
+    }
+  }.onPreviewKeyEvent { DuressIdle.touch(); false }
+
+// Called once from MainScreen: locks every chat once per period without touches, clicks or keys.
+suspend fun lockDuressChatsWhenIdle() {
+  var locked = false
+  while (true) {
+    delay(5000)
+    val idle = duressIdleExpired(AppLock.elapsedRealtime(), DuressIdle.lastActivity, appPrefs.duressIdleLock.get())
+    if (idle && !locked && chatModel.chatRunning.value == true) {
+      chatModel.controller.apiLockAllDuressChats(chatModel.remoteHostId())
+      locked = true
+    } else if (!idle) {
+      locked = false
+    }
   }
 }
 

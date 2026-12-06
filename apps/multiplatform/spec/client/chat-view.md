@@ -570,14 +570,16 @@ The core keeps the whole state of a chat's code words (plans/2026-12-05-duress-c
 
 | Function | Role |
 |---|---|
-| [`DuressView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L39) | Loads `DuressInfo`, opens the other screens, confirms accepting changed phrases and destroying the key |
-| [`DuressLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L100) | Two sections: the user's code words with the chat's lock state; the contact's code words with the alert actions |
-| [`validDuressPhrases`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L164) | The core's rules (1 to 5 clear phrases, 2 to 4 words and 8 letters each, all distinct after normalising), to enable Save |
-| [`DuressPhrasesView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L170) | Clear phrases (masked fields, up to 5) and the duress phrase; Save calls `apiSetDuressPhrases` |
-| [`DuressDecoyView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L214) | The contact's decoy as the user's side sees it, from `apiGetDuressDecoy` |
-| [`lockDuressChatsOnLeave`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L254) | Collected from MainScreen ([App.kt](../../common/src/commonMain/kotlin/chat/simplex/common/App.kt#L265)): leaving a direct chat locks it |
+| [`DuressView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L45) | Loads `DuressInfo`, opens the other screens, confirms accepting changed phrases and destroying the key |
+| [`DuressLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L106) | Two sections: the user's code words with the chat's lock state; the contact's code words with the alert actions |
+| [`validDuressPhrases`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L180) | The core's rules (1 to 5 clear phrases, 2 to 4 words and 8 letters each, all distinct after normalising), to enable Save |
+| [`DuressPhrasesView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L186) | Clear phrases (masked fields, up to 5) and the duress phrase; Save calls `apiSetDuressPhrases` |
+| [`DuressDecoyView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L230) | The contact's decoy as the user's side sees it, from `apiGetDuressDecoy` |
+| `lockDuressChatsWhenIdle` | Collected from MainScreen: locks every chat once after `duressIdleLock` seconds (default 900; 0 is never) without a touch, click or key, recorded by `recordDuressActivity` on the root of AppScreen |
+| `lockDuressChatsNow` | Panic lock: press and hold "Your chats" in ChatListToolbar, or right-click it; closes the open chat and every modal, then locks every chat |
+| [`lockDuressChatsOnLeave`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L316) | Collected from MainScreen ([App.kt](../../common/src/commonMain/kotlin/chat/simplex/common/App.kt#L267)): leaving a direct chat locks it |
 
-Locking: [`AppLock.appWasHidden`](../../common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt#L288) calls `apiLockAllDuressChats` (Android pause and stop, desktop window focus loss, call end). The alert cue is a faint ring on the contact's avatar in [`ChatPreviewView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt#L411) while the contact is in `ChatModel.duressAlertContactIds`.
+Locking: on Android, [`AppLock.appWasHidden`](../../common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt#L289) calls `lockAllDuressChats` (pause, stop, call end); on desktop, DesktopApp locks when the window is minimized or hidden to the tray, and a lost focus alone does not lock. The alert cue is a faint ring on the contact's avatar in [`ChatPreviewView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt#L411) while the contact is in `ChatModel.duressAlertContactIds`.
 
-[GAP] No idle timeout and no panic gesture yet: a chat stays unlocked while it is open and the app is in front.
+[GAP] Desktop: a locked screen of the computer is covered only by the inactivity lock (GAP-11).
 

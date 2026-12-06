@@ -3,6 +3,8 @@ package chat.simplex.app
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.chatSendCmdRetry
 import chat.simplex.common.platform.ntfManager
+import chat.simplex.common.views.chat.duressIdleExpired
+import chat.simplex.common.views.chat.lockDuressChatsNow
 import chat.simplex.common.views.chat.validDuressPhrase
 import chat.simplex.common.views.chat.validDuressPhrases
 import chat.simplex.common.views.chat.item.previewDate
@@ -89,6 +91,20 @@ class DuressTest {
     assertFalse(validDuressPhrases(listOf("blue whale bay"), "Blue whale, bay"))
     assertFalse(validDuressPhrases(listOf(), "blue whale bay"))
     assertFalse(validDuressPhrases(List(6) { "green tea pot $it" }, "blue whale bay"))
+  }
+
+  @Test
+  fun idleLockWaitsForTheWholeTimeoutAndNeverIsOff() {
+    assertFalse(duressIdleExpired(now = 899_999, lastActivity = 0, timeoutSec = 900))
+    assertTrue(duressIdleExpired(now = 900_000, lastActivity = 0, timeoutSec = 900))
+    assertFalse(duressIdleExpired(now = 10_000_000, lastActivity = 0, timeoutSec = 0))
+  }
+
+  @Test
+  fun panicLockClosesTheOpenChat() {
+    ChatModel.chatId.value = "@2"
+    lockDuressChatsNow()
+    assertNull(ChatModel.chatId.value)
   }
 
   private fun commands(fixture: String) {

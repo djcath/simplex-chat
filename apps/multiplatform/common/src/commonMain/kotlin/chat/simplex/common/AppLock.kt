@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
 import chat.simplex.common.platform.*
+import chat.simplex.common.views.chat.lockAllDuressChats
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.localauth.SetAppPasscodeView
 import chat.simplex.common.views.usersettings.*
@@ -287,7 +288,7 @@ object AppLock {
   }
   fun appWasHidden() {
     enteredBackground.value = elapsedRealtime()
-    // a duress session ends when the app is hidden: Android pause and stop, desktop window focus loss
-    if (ChatModel.chatRunning.value == true) withBGApi { ChatModel.controller.apiLockAllDuressChats(ChatModel.remoteHostId()) }
+    // a duress session ends when the Android app is hidden; desktop locks on minimizing and on inactivity
+    if (appPlatform.isAndroid) lockAllDuressChats()
   }
 }

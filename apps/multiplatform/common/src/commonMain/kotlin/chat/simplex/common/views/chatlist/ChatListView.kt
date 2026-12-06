@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
+import chat.simplex.common.views.chat.lockDuressChatsNow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 enum class PresetTagKind { GROUP_REPORTS, FAVORITES, CONTACTS, GROUPS, CHANNELS, BUSINESS, NOTES }
 
@@ -657,8 +659,19 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
     title = {
       if (!shouldShowOnboarding()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DEFAULT_SPACE_AFTER_ICON)) {
+          val haptic = LocalHapticFeedback.current
           Text(
             stringResource(MR.strings.your_chats),
+            // press and hold locks every code-word chat (panic gesture)
+            Modifier.combinedClickable(
+              interactionSource = remember { MutableInteractionSource() },
+              indication = null,
+              onClick = { if (canScrollToZero.value) scrollToBottom(scope, listState) },
+              onLongClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                lockDuressChatsNow()
+              }
+            ).onRightClick { lockDuressChatsNow() },
             color = MaterialTheme.colors.onBackground,
             fontWeight = FontWeight.SemiBold,
           )

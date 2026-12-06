@@ -16,7 +16,7 @@ This document catalogs known gaps in the multiplatform codebase (Android and Des
 8. [Desktop: App Link Registration](#gap-08-desktop-app-link-registration)
 9. [Desktop: Emoji Picker Without Skin Tones and Localized Search](#gap-09-desktop-emoji-picker-without-skin-tones-and-localized-search)
 10. [Badges: Limits on Moving a Badge to a New Device or Profile](#gap-10-badges-limits-on-moving-a-badge-to-a-new-device-or-profile)
-11. [Duress Code Words: No Idle Timeout or Panic Gesture](#gap-11-duress-code-words-no-idle-timeout-or-panic-gesture)
+11. [Duress Code Words: Desktop Screen Lock](#gap-11-duress-code-words-desktop-screen-lock)
 
 ---
 
@@ -381,26 +381,25 @@ A subscriber who moves the badge again before the previous key's credential expi
 
 ---
 
-## GAP-11: Duress Code Words: No Idle Timeout or Panic Gesture
+## GAP-11: Duress Code Words: Desktop Screen Lock
 
-**Severity:** Medium
+**Severity:** Low
 **Category:** Security
-**Platforms:** Android, Desktop
+**Platforms:** Desktop
 
 ### Description
 
-A code-word chat locks when the user leaves it and when the app is hidden. It stays unlocked while it is open with the app in front, however long it is left, and there is no gesture to lock every chat at once. On desktop, any loss of window focus locks every chat, which can be more often than wanted.
+On desktop, code-word chats lock on minimizing, hiding to the tray, inactivity and the panic gesture, but not on loss of window focus, which happens too often to lock on. Locking the computer's screen is therefore covered only by the inactivity lock.
 
 ### Affected Locations
 
-- `common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt` -- `lockDuressChatsOnLeave`
-- `common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt` -- `appWasHidden`
+- `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` -- window focus listener
+- `common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt` -- `lockDuressChatsWhenIdle`
 
 ### Impact
 
-A phone taken from the user's hand with a code-word chat open shows that chat's real history.
+A computer whose screen was locked with a code-word chat open keeps that chat unlocked until the inactivity time passes.
 
 ### Recommendation
 
-1. An idle timeout per app (default 15 minutes, down to 1 minute) that calls `apiLockAllDuressChats`.
-2. A panic gesture, for example a long press on the chat list title, that locks every chat and closes the open one.
+Lock on the operating system's screen-lock and sleep events (macOS `NSWorkspace` notifications, Windows `WTSRegisterSessionNotification`, the D-Bus `org.freedesktop.login1` `Lock` signal on Linux).

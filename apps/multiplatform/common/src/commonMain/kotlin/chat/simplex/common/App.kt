@@ -31,6 +31,8 @@ import chat.simplex.common.views.chat.ChatView
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.database.DatabaseErrorView
 import chat.simplex.common.views.chat.lockDuressChatsOnLeave
+import chat.simplex.common.views.chat.lockDuressChatsWhenIdle
+import chat.simplex.common.views.chat.recordDuressActivity
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.helpers.ModalManager.Companion.fromEndToStartTransition
 import chat.simplex.common.views.helpers.ModalManager.Companion.fromStartToEndTransition
@@ -65,7 +67,7 @@ fun AppScreen() {
       // Such a strange layout is needed because the main content should be covered by solid color in order to hide overflow
       // of some elements that may have negative offset (so, can't use Row {}).
       // To check: go to developer settings of Android, choose Display cutout -> Punch hole, and rotate the phone to landscape, open any chat
-      Box {
+      Box(Modifier.recordDuressActivity()) {
         val fullscreenGallery = remember { chatModel.fullscreenGalleryVisible }
         Box(Modifier.padding(start = paddingStart + cutoutMax, end = paddingEnd + cutoutMax).consumeWindowInsets(PaddingValues(start = paddingStartUntouched, end = paddingEndUntouched))) {
           Box(Modifier.drawBehind {
@@ -263,6 +265,7 @@ fun MainScreen() {
       }
     }
     LaunchedEffect(Unit) { lockDuressChatsOnLeave() }
+    LaunchedEffect(Unit) { lockDuressChatsWhenIdle() }
   }
 
   DisposableEffectOnRotate {
