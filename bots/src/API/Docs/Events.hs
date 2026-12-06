@@ -200,6 +200,7 @@ undocumentedEvents =
     "CEvtContactDuressAlert",
     "CEvtContactDuressChanged",
     "CEvtContactDuressNoWord",
+    "CEvtContactDuressRestored",
     "CEvtContactDuressSetup",
     "CEvtContactPQEnabled",
     "CEvtContactRatchetSync",

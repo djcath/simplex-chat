@@ -8,6 +8,7 @@ import chat.simplex.common.views.chat.lockDuressChatsNow
 import chat.simplex.common.views.chat.validDuressPhrase
 import chat.simplex.common.views.chat.validDuressPhrases
 import chat.simplex.common.views.chat.item.previewDate
+import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.withBGApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -42,6 +43,7 @@ class DuressTest {
     ChatModel.currentUser.value = null
     ChatModel.users.clear()
     ChatModel.duressAlertContactIds.value = emptySet()
+    AlertManager.shared.hideAllAlerts()
     chatSendCmdRetry = sendCmd
   }
 
@@ -77,10 +79,30 @@ class DuressTest {
   }
 
   @Test
-  fun alertMarksTheContact() = recorded("duress/contact-events") { (alert) ->
+  fun alertWarnsAndShowsTheMadeUpHistory() = recorded("duress/contact-events") { (alert) ->
+    val requested = commands("duress/contact")
     val contact = ((alert as API.Result).res as CR.ContactDuressAlert).contact
+    withContext(Dispatchers.Main) { ChatModel.chatsContext.addChat(Chat(remoteHostId = null, chatInfo = ChatInfo.Direct(contact), chatItems = listOf())) }
     ChatController.processReceivedMsg(alert)
     assertEventually(setOf(contact.contactId)) { ChatModel.duressAlertContactIds.value }
+    assertTrue(AlertManager.shared.hasAlertsShown())
+    assertEventually(true) { requested.contains("/_get chat @2 count=1") }
+  }
+
+  @Test
+  fun unlockWithoutWordAsksAndTheAnswerIsSent() = recorded("duress/decision-events") { (noWord, restored) ->
+    val requested = commands("duress/decision")
+    val contact = ((noWord as API.Result).res as CR.ContactDuressNoWord).contact
+    withContext(Dispatchers.Main) { ChatModel.chatsContext.addChat(Chat(remoteHostId = null, chatInfo = ChatInfo.Direct(contact), chatItems = listOf())) }
+    ChatController.processReceivedMsg(noWord)
+    assertTrue(AlertManager.shared.hasAlertsShown())
+    assertEquals(true, ChatController.apiGetDuressInfo(null, 2)?.contactUnlockPending)
+    assertTrue(ChatController.apiAnswerDuressUnlock(null, 2, realHistory = true))
+    assertTrue(requested.contains("/_duress answer @2 real"))
+    // the real history returns: the chat is loaded again
+    assertTrue((restored as API.Result).res is CR.ContactDuressRestored)
+    ChatController.processReceivedMsg(restored)
+    assertEventually(true) { requested.contains("/_get chat @2 count=1") }
   }
 
   @Test
@@ -101,22 +123,22 @@ class DuressTest {
 
   @Test
   fun phrasesFollowTheCoreRules() {
-    assertTrue(validDuressPhrase("silver canoe"))
-    assertTrue(validDuressPhrase("Blue whale, bay!"))
-    assertFalse(validDuressPhrase("hi"))
-    assertFalse(validDuressPhrase("one two three four five"))
-    assertTrue(validDuressPhrases(listOf("orange kettle", "silver canoe"), "blue whale bay"))
-    assertFalse(validDuressPhrases(listOf("blue whale bay"), "Blue whale, bay"))
-    assertFalse(validDuressPhrases(listOf(), "blue whale bay"))
-    assertFalse(validDuressPhrases(List(6) { "green tea pot $it" }, "blue whale bay"))
+    assertTrue(validDuressPhrase("canoe"))
+    assertTrue(validDuressPhrase("Whale!"))
+    assertFalse(validDuressPhrase("pot"))
+    assertFalse(validDuressPhrase("silver canoe"))
+    assertTrue(validDuressPhrases(listOf("kettle", "canoe"), "whale"))
+    assertFalse(validDuressPhrases(listOf("whale"), "Whale,"))
+    assertFalse(validDuressPhrases(listOf(), "whale"))
+    assertFalse(validDuressPhrases(List(6) { "teapot$it" }, "whale"))
   }
 
   @Test
   fun terminalLogHidesThePhrases() {
-    val cmd = CC.APISetDuressPhrases(2, DuressPhrases(listOf("orange kettle", "silver canoe"), "blue whale bay"))
-    assertTrue(cmd.cmdString.contains("silver canoe"))
+    val cmd = CC.APISetDuressPhrases(2, DuressPhrases(listOf("kettle", "canoe"), "whale"))
+    assertTrue(cmd.cmdString.contains("canoe"))
     val logged = cmd.obfuscated.cmdString
-    listOf("orange", "kettle", "silver", "canoe", "blue", "whale", "bay").forEach { assertFalse(logged.contains(it), it) }
+    listOf("kettle", "canoe", "whale").forEach { assertFalse(logged.contains(it), it) }
     assertEquals(3, Regex("\\*\\*\\*").findAll(logged).count())
   }
 

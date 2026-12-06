@@ -31,6 +31,9 @@ import chat.simplex.common.views.badges.BadgeStore
 import chat.simplex.common.views.badges.BadgeStoreError
 import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.DuressIdle
+import chat.simplex.common.views.chat.offerDuressSetup
+import chat.simplex.common.views.chat.showDuressAlert
+import chat.simplex.common.views.chat.showDuressDecisionAlert
 import chat.simplex.common.views.chat.item.contentModerationPostLink
 import chat.simplex.common.views.chat.item.openBrowserAlert
 import chat.simplex.common.views.chat.item.showContentBlockedAlert
@@ -1692,6 +1695,8 @@ object ChatController {
 
   suspend fun apiAcceptDuressSetup(rh: Long?, contactId: Long): Boolean = sendCommandOkResp(rh, CC.APIAcceptDuressSetup(contactId))
 
+  suspend fun apiAnswerDuressUnlock(rh: Long?, contactId: Long, realHistory: Boolean): Boolean = sendCommandOkResp(rh, CC.APIAnswerDuressUnlock(contactId, realHistory))
+
   suspend fun apiGetDuressDecoy(rh: Long?, contactId: Long): List<DuressDecoyLine>? {
     val r = sendCmd(rh, CC.APIGetDuressDecoy(contactId))
     if (r is API.Result && r.res is CR.ContactDuressDecoy) return r.res.decoyLines
@@ -3072,7 +3077,16 @@ object ChatController {
           withContext(Dispatchers.Main) {
             chatModel.duressAlertContactIds.value += r.contact.contactId
           }
+          // the chat now shows the contact's made-up history
+          reloadDirectChat(rhId, r.contact)
+          showDuressAlert(r.contact)
         }
+      }
+      is CR.ContactDuressNoWord -> {
+        if (active(r.user)) showDuressDecisionAlert(rhId, r.contact)
+      }
+      is CR.ContactDuressRestored -> {
+        if (active(r.user)) reloadDirectChat(rhId, r.contact)
       }
       is CR.ContactDuressChanged -> {
         if (active(r.user)) {
@@ -3123,6 +3137,8 @@ object ChatController {
         }
         if (r.contact.directOrUsed) {
           ntfManager.notifyContactConnected(r.user, r.contact)
+          // a new contact: offer the guided code word setup
+          if (active(r.user) && !r.contact.isBot && !r.contact.verified) offerDuressSetup(rhId, r.contact)
         }
       }
       is CR.ContactConnecting -> {
@@ -4287,6 +4303,7 @@ sealed class CC {
   class APIGetDuressDecoy(val contactId: Long): CC()
   class APIGetDuressInfo(val contactId: Long): CC()
   class APIGetDuressAlerts(val userId: Long): CC()
+  class APIAnswerDuressUnlock(val contactId: Long, val realHistory: Boolean): CC()
   class APIAddContact(val userId: Long, val incognito: Boolean): CC()
   class ApiSetConnectionIncognito(val connId: Long, val incognito: Boolean): CC()
   class ApiChangeConnectionUser(val connId: Long, val userId: Long): CC()
@@ -4515,6 +4532,7 @@ sealed class CC {
     is APIGetDuressDecoy -> "/_duress decoy @$contactId"
     is APIGetDuressInfo -> "/_duress info @$contactId"
     is APIGetDuressAlerts -> "/_duress alerts $userId"
+    is APIAnswerDuressUnlock -> "/_duress answer @$contactId ${if (realHistory) "real" else "fake"}"
     is APIAddContact -> "/_connect $userId incognito=${onOff(incognito)}"
     is ApiSetConnectionIncognito -> "/_set incognito :$connId ${onOff(incognito)}"
     is ApiChangeConnectionUser -> "/_set conn user :$connId $userId"
@@ -4723,6 +4741,7 @@ sealed class CC {
     is APIGetDuressDecoy -> "apiGetDuressDecoy"
     is APIGetDuressInfo -> "apiGetDuressInfo"
     is APIGetDuressAlerts -> "apiGetDuressAlerts"
+    is APIAnswerDuressUnlock -> "apiAnswerDuressUnlock"
     is APIAddContact -> "apiAddContact"
     is ApiSetConnectionIncognito -> "apiSetConnectionIncognito"
     is ApiChangeConnectionUser -> "apiChangeConnectionUser"
@@ -7079,6 +7098,8 @@ sealed class CR {
   @Serializable @SerialName("contactDuressDecoy") class ContactDuressDecoy(val user: UserRef, val contact: Contact, val decoyLines: List<DuressDecoyLine>): CR()
   @Serializable @SerialName("contactDuressInfo") class ContactDuressInfo(val user: UserRef, val contact: Contact, val duressInfo: DuressInfo): CR()
   @Serializable @SerialName("duressAlerts") class DuressAlerts(val user: UserRef, val contactIds: List<Long>): CR()
+  @Serializable @SerialName("contactDuressNoWord") class ContactDuressNoWord(val user: UserRef, val contact: Contact): CR()
+  @Serializable @SerialName("contactDuressRestored") class ContactDuressRestored(val user: UserRef, val contact: Contact): CR()
   @Serializable @SerialName("userProfileNoChange") class UserProfileNoChange(val user: User): CR()
   @Serializable @SerialName("userProfileUpdated") class UserProfileUpdated(val user: User, val fromProfile: Profile, val toProfile: Profile, val updateSummary: UserProfileUpdateSummary): CR()
   @Serializable @SerialName("userPrivacy") class UserPrivacy(val user: User, val updatedUser: User): CR()
@@ -7293,6 +7314,8 @@ sealed class CR {
     is DuressChatLocked -> "duressChatLocked"
     is ContactDuressDecoy -> "contactDuressDecoy"
     is ContactDuressInfo -> "contactDuressInfo"
+    is ContactDuressNoWord -> "contactDuressNoWord"
+    is ContactDuressRestored -> "contactDuressRestored"
     is DuressAlerts -> "duressAlerts"
     is UserProfileNoChange -> "userProfileNoChange"
     is UserProfileUpdated -> "userProfileUpdated"
@@ -7499,6 +7522,8 @@ sealed class CR {
     is ContactDuressDecoy -> withUser(user, "contact: ${json.encodeToString(contact)}\nlines: ${decoyLines.size}")
     is ContactDuressInfo -> withUser(user, json.encodeToString(duressInfo))
     is DuressAlerts -> withUser(user, json.encodeToString(contactIds))
+    is ContactDuressNoWord -> withUser(user, json.encodeToString(contact))
+    is ContactDuressRestored -> withUser(user, json.encodeToString(contact))
     is UserProfileNoChange -> withUser(user, noDetails())
     is UserProfileUpdated -> withUser(user, json.encodeToString(toProfile))
     is UserPrivacy -> withUser(user, json.encodeToString(updatedUser))
@@ -9450,5 +9475,6 @@ data class DuressInfo(
   val contactPhrasesChanged: Boolean,
   val contactAlert: Boolean,
   val chatProtected: Boolean,
-  val chatLocked: Boolean
+  val chatLocked: Boolean,
+  val contactUnlockPending: Boolean = false
 )

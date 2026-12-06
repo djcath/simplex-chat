@@ -312,7 +312,15 @@ testDuressAppFixtures ps = do
         bob <## "alice: duress"
         bob <# "alice> whale"
         alice <## "bob: chat unlocked"
-      apiFixture "duress/contact" bob [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_duress info @2", "/_duress alerts 1", "/_duress decoy @2"]}
+      apiFixture "duress/contact" bob [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_duress info @2", "/_duress alerts 1", "/_duress decoy @2", "/_get chat @2 count=1"]}
+      -- no code word: bob is asked, answers with the real history, and his chat shows it again
+      eventsFixture "duress/decision-events" bobEvents $ do
+        lockChat alice
+        alice #> "@bob hello"
+        bob <## "alice: unlock without a code word, answer with /_duress answer @2 real|fake"
+        bob <# "alice> hello"
+        apiFixture "duress/decision" bob [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_duress info @2", "/_duress answer @2 real", "/_get chat @2 count=1"]}
+        alice <## "bob: chat unlocked"
 
 testDuressSealsFiles :: HasCallStack => TestParams -> IO ()
 testDuressSealsFiles =

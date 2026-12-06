@@ -1026,6 +1026,7 @@ data ChatEvent
   | CEvtContactDuressSetup {user :: User, contact :: Contact}
   | CEvtContactDuressChanged {user :: User, contact :: Contact}
   | CEvtContactDuressNoWord {user :: User, contact :: Contact}
+  | CEvtContactDuressRestored {user :: User, contact :: Contact}
   | CEvtContactDuressAlert {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
   | CEvtDuressChatUnlocked {user :: User, contact :: Contact}
   | CEvtDuressChatLocked {user :: User, contact :: Contact}

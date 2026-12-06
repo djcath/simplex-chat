@@ -237,7 +237,9 @@ answerContactUnlock user ct d real = case d of
     void $ sendDirectContactMessage user ct $ XDuressKey (B64UrlByteString $ D.vaultKeyBytes vKey) (Just $ B64UrlByteString additions)
     withStore' $ \db -> setPeerUnlockAnswered db user ct setup (not real)
     if real
-      then withStore' (\db -> hideMirror db user ct) >>= duressE
+      then do
+        withStore' (\db -> hideMirror db user ct) >>= duressE
+        when mirrorActive $ toView $ CEvtContactDuressRestored user ct
       else do
         now <- liftIO getCurrentTime
         withStore' $ \db -> setPeerDecoyEnd db user ct now

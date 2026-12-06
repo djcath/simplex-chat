@@ -474,6 +474,7 @@ chatEventToView hu ChatConfig {logLevel, showReactions, showReceipts, testView} 
   CEvtContactDeletedByContact u c -> ttyUser u [ttyFullContact c <> " deleted contact with you"]
   CEvtContactDuressSetup u c -> ttyUser u [ttyContact' c <> ": duress phrases received"]
   CEvtContactDuressChanged u c -> ttyUser u [ttyContact' c <> ": new duress phrases, accept them in person"]
+  CEvtContactDuressRestored {} -> []
   CEvtContactDuressNoWord u c -> ttyUser u [ttyContact' c <> ": unlock without a code word, answer with /_duress answer @" <> sShow (contactId' c) <> " real|fake"]
   CEvtContactDuressAlert u c _ -> ttyUser u [ttyContact' c <> ": duress"]
   CEvtDuressChatUnlocked u c -> ttyUser u [ttyContact' c <> ": chat unlocked"]

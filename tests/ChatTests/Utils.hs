@@ -1063,6 +1063,8 @@ recordDuressEvent events evt = case evt of
   Right CEvtContactDuressChanged {} -> recordEvent events evt
   Right CEvtDuressChatLocked {} -> recordEvent events evt
   Right CEvtDuressChatUnlocked {} -> recordEvent events evt
+  Right CEvtContactDuressNoWord {} -> recordEvent events evt
+  Right CEvtContactDuressRestored {} -> recordEvent events evt
   _ -> pure ()
 
 recordSndFileEvent :: TVar [J.Value] -> Either ChatError ChatEvent -> IO ()
