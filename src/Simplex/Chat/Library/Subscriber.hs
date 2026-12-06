@@ -594,7 +594,7 @@ processAgentMessageConn cxt user@User {userId} entity gks_ corrId agentConnId ag
               (conn'', msg@RcvMessage {chatMsgEvent = ACME _ event}) <- saveDirectRcvMSG conn' msgMeta chatMsg
               let ct'' = ct' {activeConn = Just conn''} :: Contact
               case event of
-                XMsgNew mc -> (answerDuressUnlock user ct'' mc `catchAllErrors` eToView) >> newContentMessage ct'' mc msg msgMeta
+                XMsgNew mc -> (answerDuressUnlock user ct'' mc `catchAllErrors` (\e -> eToView e $> mc)) >>= \mc' -> newContentMessage ct'' mc' msg msgMeta
                 XMsgFileDescr sharedMsgId fileDescr fileExpires fileBadge -> messageFileDescription ct'' sharedMsgId fileDescr fileExpires fileBadge
                 XMsgUpdate sharedMsgId mContent _ ttl live _msgScope _ priority_ _ -> messageUpdate ct'' sharedMsgId mContent msg msgMeta ttl live priority_
                 XMsgDel sharedMsgId _ _ _ -> messageDelete ct'' sharedMsgId msg msgMeta

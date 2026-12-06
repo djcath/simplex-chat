@@ -62,6 +62,14 @@ duressTests = do
       keys <- newVaultKeys
       r <- wrapVaultKeys (B.replicate 32 0) keys
       r `shouldBe` Left DEBadPublicKey
+    it "gives the words of a clear phrase, masked in the stored message" $ do
+      (kp, record, _, wrapped) <- lockedChat
+      Right UnlockAnswer {clearWords} <- pure $ answerUnlock kp record wrapped "Hey, Silver  canoe at 6?"
+      clearWords `shouldBe` Just ["silver", "canoe"]
+      maskPhraseWords ["silver", "canoe"] "Hey, Silver  canoe at 6?" `shouldBe` "Hey, \8226\8226\8226  \8226\8226\8226 at 6?"
+      maskPhraseWords ["silver", "canoe"] "silver at 6" `shouldBe` "silver at 6"
+      Right UnlockAnswer {clearWords = duressWords} <- pure $ answerUnlock kp record wrapped "blue whale bay"
+      duressWords `shouldBe` Nothing
     it "does not unlock with another peer's key" $ do
       (_, record, _, wrapped) <- lockedChat
       other <- newDuressKeyPair

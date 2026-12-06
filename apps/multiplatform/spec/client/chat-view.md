@@ -581,7 +581,7 @@ The core keeps the whole state of a chat's code words (plans/2026-12-05-duress-c
 
 Locking: on Android, [`AppLock.appWasHidden`](../../common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt#L289) calls `lockAllDuressChats` (pause, stop, call end); on desktop, DesktopApp locks when the window is minimized or hidden to the tray, and a lost focus alone does not lock. The alert cue is a faint ring on the contact's avatar in [`ChatPreviewView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt#L411) while the contact is in `ChatModel.duressAlertContactIds`.
 
-Events: `DuressChatLocked` also clears `ChatModel.terminalItems` and the chat's notifications, as the chat console and the notification shade could show the chat's messages. `DuressChatUnlocked` for a chat that is not open, or on Android while the app is not in front, is locked again at once with `apiLockDuressChat`, so a late answer from the contact never leaves the real history open unattended; it also clears `DuressIdle.idleLocked`, so the inactivity lock runs again.
+Events: `DuressChatLocked` also clears `ChatModel.terminalItems` and the chat's notifications, as the chat console and the notification shade could show the chat's messages. `DuressChatUnlocked` for a chat that is not open, or while the app is not visible and focused (on desktop, a window without focus), is locked again at once with `apiLockDuressChat`, so a late answer from the contact never leaves the real history open unattended; it also clears `DuressIdle.idleLocked`, so the inactivity lock runs again.
 
 [GAP] Desktop: a locked screen of the computer is covered only by the inactivity lock (GAP-11).
 

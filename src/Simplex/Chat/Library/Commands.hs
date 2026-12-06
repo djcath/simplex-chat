@@ -670,6 +670,9 @@ processChatCommand cxt nm = \case
     setFolder tempDirectory $ appTempFolder cfg
     setFolder assetsDirectory $ appAssetsFolder cfg
     mapM_ (setFolder remoteHostsFolder) $ appRemoteHostsFolder cfg
+    -- the apps set file paths before they read chats: a chat left unlocked by a crash, a forced stop
+    -- or a late answer is locked first
+    lockAllDuressChats
     ok_
     where
       setFolder sel f = do

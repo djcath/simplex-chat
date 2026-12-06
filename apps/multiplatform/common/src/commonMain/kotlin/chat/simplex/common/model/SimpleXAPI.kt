@@ -3093,7 +3093,7 @@ object ChatController {
       is CR.DuressChatUnlocked -> {
         DuressIdle.idleLocked = false
         // an unlock answered while the chat is not in front is locked again at once
-        if (!active(r.user) || chatModel.chatId.value != r.contact.id || (appPlatform.isAndroid && !isAppVisibleAndFocused())) {
+        if (!active(r.user) || chatModel.chatId.value != r.contact.id || !isAppVisibleAndFocused()) {
           apiLockDuressChat(rhId, r.contact.contactId)
         } else {
           reloadDirectChat(rhId, r.contact)

@@ -45,7 +45,7 @@ testDuressUnlock =
     setupDuress alice bob
     lockChat alice
     alice #> "@bob hey, silver canoe at 6?"
-    bob <# "alice> hey, silver canoe at 6?"
+    bob <# "alice> hey, \8226\8226\8226 \8226\8226\8226 at 6?"
     alice <## "bob: chat unlocked"
     lockChat alice
     alice #> "@bob blue whale bay, how are you"
@@ -66,11 +66,11 @@ testDuressClearPhraseReused =
     setupDuress alice bob
     lockChat alice
     alice #> "@bob orange kettle later?"
-    bob <# "alice> orange kettle later?"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226 later?"
     alice <## "bob: chat unlocked"
     lockChat alice
     alice #> "@bob orange kettle later?"
-    bob <# "alice> orange kettle later?"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226 later?"
     alice <## "bob: chat unlocked"
     -- no alert for the second use
     bob ##> "/_duress info @2"
@@ -86,7 +86,7 @@ testDuressRequestCheck =
     bob <## "ok"
     alice <## "bob: chat locked"
     alice #> "@bob silver canoe, all fine"
-    bob <# "alice> silver canoe, all fine"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226, all fine"
     alice <## "bob: chat unlocked"
 
 testDuressNeedsVerification :: HasCallStack => TestParams -> IO ()
@@ -147,7 +147,7 @@ testDuressHistory =
     getChat alice `shouldReturn` [(1, "chat banner")]
     -- clear: the real vault opens; the duress session stays in the decoy vault
     alice #> "@bob silver canoe"
-    bob <# "alice> silver canoe"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226"
     alice <## "bob: chat unlocked"
     getChat alice `shouldReturn` (realHistory <> [(1, "silver canoe")])
     lockChat alice
@@ -173,7 +173,7 @@ testDuressContactSeesDecoy =
     getDecoy bob `shouldReturn` []
     lockChat alice
     alice #> "@bob silver canoe"
-    bob <# "alice> silver canoe"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226"
     alice <## "bob: chat unlocked"
     getDecoy bob `shouldReturn` []
     lockChat alice
@@ -250,7 +250,7 @@ testDuressAppFixtures ps = do
       eventsFixture "duress/owner-events" aliceEvents $ do
         lockChat alice
         alice #> "@bob silver canoe"
-        bob <# "alice> silver canoe"
+        bob <# "alice> \8226\8226\8226 \8226\8226\8226"
         alice <## "bob: chat unlocked"
       withCCTransaction alice (\db -> DB.query db "SELECT item_status FROM chat_items WHERE item_text = ?" (Only ("silver canoe" :: String))) `shouldEventuallyReturn` [Only ("snd_rcvd ok complete" :: String)]
       -- the apps lock an unlock that comes while the chat is not in front
@@ -290,7 +290,7 @@ testDuressSealsFiles =
     lockChat alice
     -- clear: the file is written back, encrypted with a new key under a new name
     alice #> "@bob silver canoe"
-    bob <# "alice> silver canoe"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226"
     alice <## "bob: chat unlocked"
     [(path, Just key, Just nonce)] <- fileRecords alice
     listDirectory aliceFiles `shouldReturn` [path]

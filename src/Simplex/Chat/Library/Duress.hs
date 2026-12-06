@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -fno-warn-ambiguous-fields #-}
 {-# LANGUAGE DuplicateRecordFields #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
@@ -181,8 +182,9 @@ receiveDuressUnlock user ct (B64UrlByteString w) =
     _ -> logError "x.duress.unlock without duress setup"
 
 -- | Runs on the first content message after the contact's unlock. Every outcome sends a key.
-answerDuressUnlock :: User -> Contact -> MsgContainer -> CM ()
-answerDuressUnlock user ct MsgContainer {content} =
+-- Returns the message to store, with a matched clear phrase masked: the phrase can be used again.
+answerDuressUnlock :: User -> Contact -> MsgContainer -> CM MsgContainer
+answerDuressUnlock user ct mc@MsgContainer {content} =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownKeys = Just kp, peerSetup = Just setup@DuressSetup {publicKey = B64UrlByteString peerPub}, peerPendingUnlock = Just wrapped, peerDecoy} ->
       case D.answerUnlock kp (duressPhraseRecord setup) wrapped (msgContentText content) of
@@ -190,17 +192,30 @@ answerDuressUnlock user ct MsgContainer {content} =
           withStore' $ \db -> setPeerUnlockAnswered db user ct setup True
           toView $ CEvtContactDuressAlert user ct []
           logError $ "duress unlock: " <> tshow e
-        Right D.UnlockAnswer {returnedKey, duressAlert, remainingPhrases} -> do
+          pure mc
+        Right D.UnlockAnswer {returnedKey, duressAlert, remainingPhrases, clearWords} -> do
           void $ sendDirectContactMessage user ct $ XDuressKey $ B64UrlByteString $ D.vaultKeyBytes returnedKey
           withStore' $ \db -> setPeerUnlockAnswered db user ct (duressSetup peerPub remainingPhrases) duressAlert
           when duressAlert $ do
             let ls = maybe [] (mirrorDecoy . openPeerDecoy returnedKey) peerDecoy
             withStore' $ \db -> setPeerDecoyOpen db user ct ls
             toView $ CEvtContactDuressAlert user ct ls
-    _ -> pure ()
+          pure $ maybe mc (\ws -> (mc :: MsgContainer) {content = maskContent ws content}) clearWords
+    _ -> pure mc
+  where
+    maskContent ws = \case
+      MCText t -> MCText (D.maskPhraseWords ws t)
+      MCLink t p -> MCLink (D.maskPhraseWords ws t) p
+      MCImage t i -> MCImage (D.maskPhraseWords ws t) i
+      MCVideo t i d -> MCVideo (D.maskPhraseWords ws t) i d
+      MCVoice t d -> MCVoice (D.maskPhraseWords ws t) d
+      MCFile t -> MCFile (D.maskPhraseWords ws t)
+      MCReport t r -> MCReport (D.maskPhraseWords ws t) r
+      MCChat t l sig -> MCChat (D.maskPhraseWords ws t) l sig
+      MCUnknown tag t j -> MCUnknown tag (D.maskPhraseWords ws t) j
 
--- | A key that arrives later than unlockKeyTimeout after the unlock opens nothing, so the history is not
--- restored while nobody is at the chat; the next message sends the unlock again.
+-- | A key that arrives later than unlockKeyTimeout after the unlock opens nothing; the next message sends
+-- the unlock again. The apps also lock at once an unlock that comes while the chat is not in front.
 receiveDuressKey :: User -> Contact -> B64UrlByteString -> CM ()
 receiveDuressKey user ct (B64UrlByteString k) =
   withStore' (\db -> getContactDuress db user ct) >>= \case
@@ -211,13 +226,14 @@ receiveDuressKey user ct (B64UrlByteString k) =
         else case D.vaultKeyFromBytes k of
           Just vKey | Just history <- D.openVault vKey sealedVaults -> do
             restoreFile <- restoreVaultFile
-            withStore' $ \db -> unlockOwnHistory db user ct vKey sealedVaults history restoreFile
-            toView $ CEvtDuressChatUnlocked user ct
+            withStore' (\db -> unlockOwnHistory db user ct vKey sealedVaults history restoreFile) >>= \case
+              True -> toView $ CEvtDuressChatUnlocked user ct
+              False -> logError "x.duress.key: the vault does not decode, the chat stays locked"
           _ -> logError "x.duress.key opens no vault"
     _ -> logError "x.duress.key without a pending unlock"
 
 unlockKeyTimeout :: NominalDiffTime
-unlockKeyTimeout = 300
+unlockKeyTimeout = 3600
 
 -- | Moves the chat's items into the vault this session opened and drops the session key.
 -- Small complete files go into the vault with their items; every file of the chat is deleted from

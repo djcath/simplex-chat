@@ -48,9 +48,8 @@ import qualified Data.ByteString as B
 import qualified Data.ByteString.Base64 as B64
 import qualified Data.ByteString.Lazy as LB
 import Data.Int (Int64)
-import Data.Maybe (fromMaybe)
 import Data.Text (Text)
-import Data.Time.Clock (UTCTime, getCurrentTime)
+import Data.Time.Clock (UTCTime, addUTCTime, getCurrentTime)
 import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), maxVaultContent, resealVault, vaultKeyBytes, vaultKeyFromBytes)
 import Simplex.Chat.Duress.Decoy (DecoyLine (..))
 import Simplex.Chat.Messages (CIStatus (..), SndCIStatusProgress (..))
@@ -278,14 +277,18 @@ fitVault = go (maxVaultContent - 2) [] . reverse
 -- | Restores the items of whichever vault the returned key opened, except disappearing messages whose
 -- time has passed. restoreFile writes a kept file back and gives its record. Items received while the
 -- chat was locked stay, and restored items sort before them by their original creation time.
-unlockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> ByteString -> (VaultFile -> IO (Maybe VaultFile)) -> IO ()
+-- False when the vault does not decode: the chat stays locked, so the next lock does not overwrite it.
+unlockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> ByteString -> (VaultFile -> IO (Maybe VaultFile)) -> IO Bool
 unlockOwnHistory db user ct key vaults history restoreFile = do
   now <- getCurrentTime
-  let items = if B.null history then [] else fromMaybe [] (J.decodeStrict history)
-  forM_ (filter (\VaultItem {timedDeleteAt} -> maybe True (> now) timedDeleteAt) items) $ \i@VaultItem {file} -> do
-    file' <- maybe (pure Nothing) restoreFile file
-    restoreVaultItem db user ct i {file = file'}
-  setOwnSession db user ct vaults (Just key)
+  case if B.null history then Just [] else J.decodeStrict history of
+    Nothing -> pure False
+    Just items -> do
+      forM_ (filter (\VaultItem {timedDeleteAt} -> maybe True (> now) timedDeleteAt) items) $ \i@VaultItem {file} -> do
+        file' <- maybe (pure Nothing) restoreFile file
+        restoreVaultItem db user ct i {file = file'}
+      setOwnSession db user ct vaults (Just key)
+      pure True
 
 getVaultItems :: DB.Connection -> User -> Contact -> IO [VaultItem]
 getVaultItems db User {userId} Contact {contactId} =
@@ -389,6 +392,11 @@ decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
     toItem DecoyLine {decoySent, decoyText, decoyTs} = do
       -- as real shared message IDs: base64 of 12 random bytes
       sharedId <- B64.encode <$> getRandomBytes 12
+      -- as real items: a received message is stored a moment after it was sent and read later,
+      -- a sent one is updated when its receipt arrives
+      [d1, d2] <- map fromIntegral . B.unpack <$> getRandomBytes 2
+      let createdAt = if decoySent then decoyTs else addUTCTime (0.2 + d1 / 64) decoyTs
+          updatedAt = addUTCTime (1 + d2 * 2) createdAt
       let mc = MCText decoyText
           (itemContent, itemContentTag, itemStatus)
             | decoySent = stored (CISndMsgContent mc) (CISSndRcvd MROk SSPComplete)
@@ -406,8 +414,8 @@ decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
             edited = Nothing,
             viewed = True,
             hasLink = False,
-            createdAt = decoyTs,
-            updatedAt = decoyTs,
+            createdAt,
+            updatedAt,
             timedTTL = Nothing,
             timedDeleteAt = Nothing,
             itemDeleted = False,

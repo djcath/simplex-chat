@@ -46,6 +46,7 @@ module Simplex.Chat.Duress
     checkPhrase,
     answerUnlock,
     normalizeWords,
+    maskPhraseWords,
   )
 where
 
@@ -65,8 +66,8 @@ import qualified Data.ByteArray as BA
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.Char (isAlphaNum)
-import Data.List (nub)
-import Data.Maybe (isJust)
+import Data.List (find, findIndex, nub, tails)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Normalize as TN
@@ -124,7 +125,7 @@ data PhraseHash = PhraseHash
   deriving (Eq, Show)
 
 -- | Hashes of one person's phrases, sent once at setup and stored only by their peer.
--- Clear phrases are single-use: a phrase logged by spyware does not unlock the next session.
+-- Clear phrases can be used again: a phrase logged by spyware does not unlock the next session.
 data PhraseRecord = PhraseRecord
   { phraseSalt :: ByteString,
     clearPhrases :: [PhraseHash],
@@ -140,7 +141,9 @@ data UnlockAnswer = UnlockAnswer
     phraseCheck :: PhraseCheck,
     -- | True for anything but a clear phrase: the peer's app shows its owner the private alert cue.
     duressAlert :: Bool,
-    remainingPhrases :: PhraseRecord
+    remainingPhrases :: PhraseRecord,
+    -- | the words of a matched clear phrase, which the peer's device masks in the stored message
+    clearWords :: Maybe [Text]
   }
 
 maxClearPhrases :: Int
@@ -345,35 +348,55 @@ encodeLen n = B.pack [byte 24, byte 16, byte 8, byte 0]
     byte s = fromIntegral ((n `shiftR` s) .&. 0xff) :: Word8
 
 -- | Scans the start of a message for the duress phrase and the clear phrases.
--- The duress phrase wins when both appear. Clear phrases can be used again.
+-- The duress phrase wins when both appear. Clear phrases can be used again, so the peer's device
+-- masks a matched one in the message it stores (maskPhraseWords).
 checkPhrase :: PhraseRecord -> Text -> Either DuressError (PhraseCheck, PhraseRecord)
-checkPhrase record@PhraseRecord {phraseSalt, clearPhrases, duressPhrase} msg = do
+checkPhrase record msg = (\(c, r, _) -> (c, r)) <$> checkPhraseWords record msg
+
+-- | As checkPhrase, also with the words of a matched clear phrase.
+checkPhraseWords :: PhraseRecord -> Text -> Either DuressError (PhraseCheck, PhraseRecord, Maybe [Text])
+checkPhraseWords record@PhraseRecord {phraseSalt, clearPhrases, duressPhrase} msg = do
   let ws = take maxScannedWords $ normalizeWords msg
       lens = nub $ phraseWords duressPhrase : map phraseWords clearPhrases
   windows <- mapM (\n -> mapM (hashWindow n) (windowsOf n ws)) lens
   let hashes = concat windows
-      found PhraseHash {phraseWords = n, phraseHash = h} = any (\(n', h') -> n == n' && constEq h h') hashes
+      match PhraseHash {phraseWords = n, phraseHash = h} = (\(_, _, w) -> w) <$> find (\(n', h', _) -> n == n' && constEq h h') hashes
   pure $
-    if found duressPhrase
-      then (PCDuress, record)
-      else if any found clearPhrases then (PCClear, record) else (PCNotFound, record)
+    if isJust (match duressPhrase)
+      then (PCDuress, record, Nothing)
+      else case mapMaybe match clearPhrases of
+        w : _ -> (PCClear, record, Just w)
+        [] -> (PCNotFound, record, Nothing)
   where
-    hashWindow n w = (n,) <$> argon2 phraseSalt (T.unwords w)
+    hashWindow n w = (n,,w) <$> argon2 phraseSalt (T.unwords w)
     windowsOf n ws = [take n (drop i ws) | i <- [0 .. length ws - n]]
+
+-- | Replaces the first run of the given normalised words in a message with a mark, so that the
+-- stored message does not keep a clear phrase that unlocks the chat again.
+maskPhraseWords :: [Text] -> Text -> Text
+maskPhraseWords ws msg = case findIndex matches (tails wordIxs) of
+  Just i -> T.concat [if j `elem` take n (drop i wordIxs) then "\8226\8226\8226" else c | (j, c) <- zip [0 ..] chunks]
+  Nothing -> msg
+  where
+    n = length ws
+    chunks = T.groupBy (\a b -> isAlphaNum a == isAlphaNum b) $ TN.normalize TN.NFKC msg
+    wordIxs = [j | (j, c) <- zip [0 :: Int ..] chunks, maybe False (isAlphaNum . fst) (T.uncons c)]
+    matches ixs = length ixs >= n && map (T.toLower . (chunks !!)) (take n ixs) == ws
 
 -- | Run on the peer's device when the first message of a session arrives with the wrapped keys.
 -- Every outcome returns a key of the same length, so the owner's device behaves the same way.
 answerUnlock :: DuressKeyPair -> PhraseRecord -> WrappedVaultKeys -> Text -> Either DuressError UnlockAnswer
 answerUnlock kp record wrapped msg = do
   VaultKeys {realKey, decoyKey} <- unwrapVaultKeys kp wrapped
-  (phraseCheck, remainingPhrases) <- checkPhrase record msg
+  (phraseCheck, remainingPhrases, clearWords) <- checkPhraseWords record msg
   let clear = phraseCheck == PCClear
   pure
     UnlockAnswer
       { returnedKey = if clear then realKey else decoyKey,
         phraseCheck,
         duressAlert = not clear,
-        remainingPhrases
+        remainingPhrases,
+        clearWords
       }
 
 aeadSeal :: ScrubbedBytes -> ByteString -> ByteString -> ByteString -> Either DuressError ByteString

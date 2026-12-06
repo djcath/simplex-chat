@@ -101,6 +101,8 @@ struct SimpleXApp: App {
                                     }
                                     if appState.inactive {
                                         Task {
+                                            // the notification extension may have applied an unlock while the app was away
+                                            await apiLockAllDuressChats()
                                             await updateChats()
                                             if !chatModel.showCallView && !CallController.shared.hasActiveCalls() {
                                                 await updateCallInvitations()

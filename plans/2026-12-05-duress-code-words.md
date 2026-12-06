@@ -82,11 +82,16 @@ shows the contact a private alert cue.
   encrypted with a new key under a random name. Edit history is not kept.
   Deleted files may remain recoverable from flash storage by forensic tools,
   which local file encryption (on by default) avoids.
-- Unlock keys: a key that arrives more than 5 minutes after the unlock opens
+- Unlock keys: a key that arrives more than an hour after the unlock opens
   nothing, and the next message sends the unlock again; the apps lock at once a
-  chat unlocked while it is not open in front. Chats of every profile lock on
-  hiding the app, inactivity and the panic gesture, and when the chat starts,
-  after a crash or a forced stop.
+  chat unlocked while it is not open in front, and iOS locks every chat when it
+  comes back from the background (the notification extension can apply a key).
+  Chats of every profile lock on hiding the app, inactivity and the panic
+  gesture, and when the apps set their file paths, before they read any chat, so
+  a chat left unlocked by a crash or a forced stop is locked first.
+- A clear phrase can be used again, so the contact's device masks the matched
+  words in the message it stores (•••). The owner's own sent message keeps
+  them, in the real history only.
 - Decoy history (`Simplex.Chat.Duress.Decoy`): when the vaults are made, the only
   time the device holds the decoy key, the decoy vault is filled with small talk
   generated from a random seed that is used once and not kept. Each chat gets its
@@ -143,3 +148,12 @@ Open:
   compute up to about 70 Argon2id hashes per message.
 - Messages deleted or edited by the contact while the chat is locked are not
   applied to the vault.
+- The contact's device keeps the received message record (msg_body) with the
+  clear phrase unmasked until the regular cleanup of message records.
+- Restoring a vault uses new row IDs, so gaps in other chats' item IDs show how
+  many items a restored history had.
+- A contact offline for more than an hour after an unlock makes the next
+  message send the unlock again: without a phrase in it, the contact is alerted
+  and the decoy opens.
+- The contact can force a lock at any time (x.duress.check); each lock drops
+  files over 255 KiB and items beyond the vault's size.
