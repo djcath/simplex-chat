@@ -7,10 +7,18 @@ import ChatClient
 import ChatTests.DBUtils
 import ChatTests.Utils
 import Control.Concurrent.STM (newTVarIO)
+import Control.Monad.Except (runExceptT)
+import qualified Data.ByteString.Char8 as B
+import qualified Data.ByteString.Lazy.Char8 as LB
 import Data.Time.Clock (addUTCTime, getCurrentTime)
 import Simplex.Chat.Controller (ChatConfig (..), ChatHooks (..), defaultChatHooks)
 import Simplex.Chat.Options (ChatOpts (..))
 import qualified Simplex.Messaging.Agent.Store.DB as DB
+import qualified Simplex.Messaging.Crypto as C
+import Simplex.Messaging.Crypto.File (CryptoFile (..), CryptoFileArgs (..))
+import qualified Simplex.Messaging.Crypto.File as CF
+import System.Directory (copyFile, listDirectory)
+import System.FilePath ((</>))
 import Test.Hspec hiding (it)
 #if defined(dbPostgres)
 import Database.PostgreSQL.Simple (Only (..))
@@ -29,6 +37,7 @@ chatDuressTests = do
   it "contact sees the decoy the user's screen shows, only after a duress unlock" testDuressContactSeesDecoy
   it "apps read the duress state, the contacts under duress, and lock all chats at once" testDuressAppState
   it "duress app fixtures" testDuressAppFixtures
+  it "files are sealed on disk while the chat is locked" testDuressSealsFiles
 
 testDuressUnlock :: HasCallStack => TestParams -> IO ()
 testDuressUnlock =
@@ -245,6 +254,46 @@ testDuressAppFixtures ps = do
         bob <# "alice> blue whale bay"
         alice <## "bob: chat unlocked"
       apiFixture "duress/contact" bob [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_duress info @2", "/_duress alerts 1", "/_duress decoy @2"]}
+
+testDuressSealsFiles :: HasCallStack => TestParams -> IO ()
+testDuressSealsFiles =
+  testChat2 aliceProfile bobProfile $ \alice bob -> withXFTPServer alice $ do
+    setupDuress alice bob
+    let aliceFiles = tmpFile alice "alice_app_files"
+    alice #$> ("/_files_folder " <> aliceFiles, id, "ok")
+    copyFile "./tests/fixtures/test.jpg" (aliceFiles </> "test.jpg")
+    original <- B.readFile "./tests/fixtures/test.jpg"
+    alice ##> "/_send @2 json [{\"filePath\": \"test.jpg\", \"msgContent\": {\"text\":\"\",\"type\":\"image\",\"image\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYII=\"}}]"
+    alice <# "/f @bob test.jpg"
+    alice <## "use /fc 1 to cancel sending"
+    bob <# "alice> sends file test.jpg (136.5 KiB / 139737 bytes)"
+    bob <## "use /fr 1 [<dir>/ | <path>] to receive it"
+    alice <## "completed uploading file 1 (test.jpg) for bob"
+    lockChat alice
+    -- neither the original name nor a readable copy stays in the folder
+    sealed <- listDirectory aliceFiles
+    length sealed `shouldBe` 1
+    sealed `shouldNotBe` ["test.jpg"]
+    sealedContent <- B.readFile (aliceFiles </> head sealed)
+    (original `B.isInfixOf` sealedContent) `shouldBe` False
+    -- duress: the file stays sealed, with no record of it
+    alice #> "@bob blue whale bay"
+    bob <## "alice: duress"
+    bob <# "alice> blue whale bay"
+    alice <## "bob: chat unlocked"
+    fileRecords alice `shouldReturn` []
+    lockChat alice
+    -- clear: the record comes back with the sealed file and its new key
+    alice #> "@bob silver canoe"
+    bob <# "alice> silver canoe"
+    alice <## "bob: chat unlocked"
+    [(path, Just key, Just nonce)] <- fileRecords alice
+    path `shouldBe` head sealed
+    Right restored <- runExceptT $ CF.readFile $ CryptoFile (aliceFiles </> path) (Just $ CFArgs (C.unsafeSbKey key) (either error id $ C.cbNonce nonce))
+    LB.toStrict restored `shouldBe` original
+  where
+    fileRecords :: TestCC -> IO [(FilePath, Maybe B.ByteString, Maybe B.ByteString)]
+    fileRecords cc = withCCTransaction cc $ \db -> DB.query_ db "SELECT file_path, file_crypto_key, file_crypto_nonce FROM files WHERE file_path IS NOT NULL"
 
 setupDuress :: HasCallStack => TestCC -> TestCC -> IO ()
 setupDuress alice bob = connectUsers alice bob >> setupDuress_ alice bob

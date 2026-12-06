@@ -67,9 +67,14 @@ shows the contact a private alert cue.
   columns with any file record, and deleted with their message records and
   reactions. On unlock, the opened vault's items are inserted again with their
   original times, so they sort before items received while the chat was locked.
-  Edit history is not kept. A file's crypto key travels with its record, so a
-  locally encrypted file is readable only while its vault is open; files saved
-  without local encryption stay readable on disk.
+  Edit history is not kept. Where the apps keep files in a files folder, each
+  complete file of the chat is sealed before the transaction: a file saved
+  without local encryption is encrypted with a new key to a random name, and a
+  locally encrypted one is renamed to a random name; its record in the vault
+  carries the new name and key. A plain original is deleted only once the lock
+  is stored, and a failed lock undoes the sealing. A file still being sent or
+  received is not sealed. Deleted originals may remain recoverable from flash
+  storage by forensic tools, which local file encryption (on by default) avoids.
 - Decoy history (`Simplex.Chat.Duress.Decoy`): when the vaults are made, the only
   time the device holds the decoy key, the decoy vault is filled with small talk
   generated from a random seed that is used once and not kept. Each chat gets its

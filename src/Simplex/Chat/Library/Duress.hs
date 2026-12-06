@@ -1,4 +1,6 @@
 {-# LANGUAGE DuplicateRecordFields #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
@@ -26,14 +28,20 @@ where
 
 import Control.Logger.Simple (logError)
 import Control.Monad (forM_, unless, void, when)
+import Control.Monad.Except (runExceptT)
 import Control.Monad.IO.Class (liftIO)
+import Control.Monad.Reader (asks)
+import qualified Control.Exception as E
 import Crypto.Random (getRandomBytes)
 import qualified Data.Aeson as J
 import Data.ByteString (ByteString)
-import qualified Data.ByteString as B
+import qualified Data.ByteString.Base64.URL as B64
+import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as LB
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.List (find)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Time.Clock (getCurrentTime)
 import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Duress.Decoy (DecoyLine, decoySeedLen, generateDecoy, mirrorDecoy)
@@ -43,9 +51,16 @@ import Simplex.Chat.Protocol
 import Simplex.Chat.Store.Direct (getContact)
 import Simplex.Chat.Store.Duress
 import Simplex.Chat.Types
+import Simplex.Chat.Util (encryptFile)
+import qualified Simplex.Messaging.Crypto as C
+import Simplex.Messaging.Crypto.File (CryptoFileArgs (..))
+import qualified Simplex.Messaging.Crypto.File as CF
+import System.Directory (removeFile, renameFile)
+import System.FilePath ((</>))
+import UnliftIO.STM (atomically)
 import Simplex.Messaging.Compression (compress1, limitDecompress1)
 import Simplex.Messaging.Encoding (smpDecode, smpEncode)
-import Simplex.Messaging.Util (catchAllErrors, tshow)
+import Simplex.Messaging.Util (catchAllErrors, safeDecodeUtf8, tshow)
 
 -- | Hashes the user's phrases, sends them to the contact and keeps no copy. The contact must be
 -- verified: the setup trusts the connection not to be intercepted.
@@ -176,13 +191,84 @@ receiveDuressKey user ct (B64UrlByteString k) =
     _ -> logError "x.duress.key without a pending unlock"
 
 -- | Moves the chat's items into the vault this session opened and drops the session key.
+-- Their files are sealed first; an original is removed only once the lock is stored.
 lockDuressChat :: User -> Contact -> CM ()
 lockDuressChat user ct =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Just vKey} -> do
-      withStore' (\db -> lockOwnHistory db user ct vKey sealedVaults) >>= duressE
-      toView $ CEvtDuressChatLocked user ct
+      sealed <- sealChatFiles user ct
+      withStore' (\db -> lockOwnHistory db user ct vKey sealedVaults (sealedFileRecord sealed)) >>= \case
+        Left e -> liftIO (mapM_ undoSealFile sealed) >> duressE (Left e)
+        Right () -> do
+          liftIO $ mapM_ finishSealFile sealed
+          toView $ CEvtDuressChatLocked user ct
     _ -> pure ()
+
+-- | A file of a locked chat, moved to a random name in the files folder and encrypted with a
+-- new key that only the vault holds, so neither its name nor its content stays readable.
+data SealedFile = SealedFile
+  { storedPath :: Text,
+    sealedName :: Text,
+    originalPath :: FilePath,
+    sealedPath :: FilePath,
+    newArgs :: Maybe CryptoFileArgs
+  }
+
+-- | Seals the complete files of the chat's items, when the apps keep files in a files folder.
+-- A file that was encrypted locally keeps its key and is only renamed.
+sealChatFiles :: User -> Contact -> CM [SealedFile]
+sealChatFiles user ct =
+  chatReadVar filesFolder >>= \case
+    Nothing -> pure []
+    Just folder -> do
+      files <- withStore' $ \db -> mapMaybe (\VaultItem {file} -> file) <$> getVaultItems db user ct
+      g <- asks random
+      catMaybes <$> mapM (sealFile folder g) files
+  where
+    sealFile folder g VaultFile {filePath = Just storedPath, fileStatus, cryptoKey}
+      | fileStatus `elem` [Just "snd_complete", Just "rcv_complete"] = do
+          let originalPath = folder </> T.unpack storedPath
+          sealedName <- liftIO $ safeDecodeUtf8 . B64.encodeUnpadded <$> getRandomBytes 18
+          let sealedPath = folder </> T.unpack sealedName
+          newArgs <- if isJust cryptoKey then pure Nothing else Just <$> atomically (CF.randomArgs g)
+          r <- liftIO $ E.try $ case newArgs of
+            Nothing -> renameFile originalPath sealedPath
+            Just cfArgs -> runExceptT (encryptFile originalPath sealedPath cfArgs) >>= either (E.throwIO . userError) pure
+          case r of
+            Left (e :: E.SomeException) -> do
+              logError $ "duress: file not sealed: " <> tshow e
+              liftIO $ when (isJust newArgs) $ void (E.try @E.SomeException $ removeFile sealedPath)
+              pure Nothing
+            Right () -> pure $ Just SealedFile {storedPath, sealedName, originalPath, sealedPath, newArgs}
+    sealFile _ _ _ = pure Nothing
+
+sealedFileRecord :: [SealedFile] -> VaultFile -> VaultFile
+sealedFileRecord sealed f@VaultFile {fileName, filePath, fileSize, chunkSize, fileStatus, cryptoKey, cryptoNonce, fileProtocol, fileType, fileInline} =
+  case find (\SealedFile {storedPath} -> filePath == Just storedPath) sealed of
+    Nothing -> f
+    Just SealedFile {sealedName, newArgs} ->
+      VaultFile
+        { fileName,
+          filePath = Just sealedName,
+          fileSize,
+          chunkSize,
+          fileStatus,
+          cryptoKey = maybe cryptoKey (\CFArgs {fileKey} -> Just $ B64UrlByteString $ C.unSbKey fileKey) newArgs,
+          cryptoNonce = maybe cryptoNonce (\CFArgs {fileNonce} -> Just $ B64UrlByteString $ C.unCbNonce fileNonce) newArgs,
+          fileProtocol,
+          fileType,
+          fileInline
+        }
+
+undoSealFile :: SealedFile -> IO ()
+undoSealFile SealedFile {originalPath, sealedPath, newArgs} =
+  void $ E.try @E.SomeException $ case newArgs of
+    Nothing -> renameFile sealedPath originalPath
+    Just _ -> removeFile sealedPath
+
+finishSealFile :: SealedFile -> IO ()
+finishSealFile SealedFile {originalPath, newArgs} =
+  forM_ newArgs $ \_ -> void $ E.try @E.SomeException $ removeFile originalPath
 
 -- | A wrong key (the clear phrase returns the real one) or a damaged copy opens nothing.
 openPeerDecoy :: D.VaultKey -> ByteString -> [DecoyLine]

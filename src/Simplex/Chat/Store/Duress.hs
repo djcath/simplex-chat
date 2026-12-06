@@ -10,6 +10,8 @@
 module Simplex.Chat.Store.Duress
   ( ContactDuress (..),
     OwnVaults (..),
+    VaultItem (..),
+    VaultFile (..),
     getContactDuress,
     setOwnDuressKeys,
     setPeerDuressSetup,
@@ -25,6 +27,7 @@ module Simplex.Chat.Store.Duress
     burnPeerDuress,
     lockOwnHistory,
     unlockOwnHistory,
+    getVaultItems,
     getMsgItemTimes,
     decoyHistory,
     getDuressAlertContactIds,
@@ -90,7 +93,8 @@ data OwnVaults = OwnVaults
 
 -- | A chat item as it is kept in a vault: the stored columns, so that a restored item reads as it did.
 -- Edit history, reactions and message records are not kept; an attached file keeps its record,
--- so a locally encrypted file can be read again only through the vault that holds its key.
+-- with the random name and the key it was sealed with on lock (lockDuressChat), so it can be
+-- read again only through the vault that holds that key.
 data VaultItem = VaultItem
   { sent :: Bool,
     itemTs :: UTCTime,
@@ -222,9 +226,10 @@ burnPeerDuress db user ct =
 
 -- | Ends a session in one transaction: the chat's items go into the vault the session key opens,
 -- then leave the database. A message received meanwhile cannot be deleted without being kept.
-lockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> IO (Either DuressError ())
-lockOwnHistory db user ct key vaults = do
-  items <- getVaultItems db user ct
+-- sealedFile replaces the record of each file sealed on disk for this lock.
+lockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> (VaultFile -> VaultFile) -> IO (Either DuressError ())
+lockOwnHistory db user ct key vaults sealedFile = do
+  items <- map (\i@VaultItem {file} -> i {file = sealedFile <$> file}) <$> getVaultItems db user ct
   resealVault key (LB.toStrict $ J.encode items) vaults >>= \case
     Left e -> pure $ Left e
     Right vaults' -> do
