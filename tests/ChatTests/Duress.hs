@@ -112,7 +112,7 @@ testDuressChangedPhrases =
     bob <## "ok"
     lockChat alice
     alice #> "@bob purple lamp post again"
-    bob <# "alice> purple lamp post again"
+    bob <# "alice> \8226\8226\8226 \8226\8226\8226 \8226\8226\8226 again"
     alice <## "bob: chat unlocked"
     bob ##> "/_duress accept @2"
     bob <## "bad chat command: no new duress phrases to accept"
