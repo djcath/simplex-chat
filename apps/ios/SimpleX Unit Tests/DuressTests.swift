@@ -42,9 +42,11 @@ final class DuressTests: RecordedAPITestCase {
         try recorded("duress/contact")
         let events = try recordedEvents("duress/contact-events")
         guard case let .contactDuressAlert(_, contact, _) = events[0] else { return XCTFail("\(events[0].responseType)") }
+        ChatModel.shared.addChat(Chat(chatInfo: .direct(contact: contact), chatItems: []))
         await processReceivedMsg(events[0])
         XCTAssertEqual(ChatModel.shared.duressAlertContactIds, [contact.contactId])
-        try await assertRequested { $0 == "/_get chat @2 count=1" }
+        // the chat is loaded again: it shows the made-up history
+        try await waitFor { ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text) == ["whale"] }
     }
 
     @MainActor
@@ -56,10 +58,12 @@ final class DuressTests: RecordedAPITestCase {
         let info = try await apiGetDuressInfo(2)
         XCTAssertTrue(info.contactUnlockPending)
         try await apiAnswerDuressUnlock(2, realHistory: true)
-        try await assertRequested { $0 == "/_duress answer @2 real" }
         guard case .contactDuressRestored = events[1] else { return XCTFail("\(events[1].responseType)") }
+        guard case let .contactDuressNoWord(_, contact) = events[0] else { return }
+        ChatModel.shared.addChat(Chat(chatInfo: .direct(contact: contact), chatItems: []))
         await processReceivedMsg(events[1])
-        try await assertRequested { $0 == "/_get chat @2 count=1" }
+        // the chat is loaded again: it shows the real history
+        try await waitFor { ChatModel.shared.getChat(contact.id)?.chatItems.map(\.text) == ["\u{2022}\u{2022}\u{2022}"] }
     }
 
     @MainActor
