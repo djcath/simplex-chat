@@ -236,6 +236,7 @@ testDuressAppFixtures ps = do
         alice #> "@bob silver canoe"
         bob <# "alice> silver canoe"
         alice <## "bob: chat unlocked"
+      withCCTransaction alice (\db -> DB.query db "SELECT item_status FROM chat_items WHERE item_text = ?" (Only ("silver canoe" :: String))) `shouldEventuallyReturn` [Only ("snd_rcvd ok complete" :: String)]
       apiFixture "duress/owner" alice [] FixtureRequests {frMarkdown = [], frUris = [], frCommands = ["/_get chat @2 count=1", "/_duress info @2"]}
       lockChat alice
       eventsFixture "duress/contact-events" bobEvents $ do
