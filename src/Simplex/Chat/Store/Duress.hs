@@ -31,7 +31,9 @@ module Simplex.Chat.Store.Duress
     getMsgItemTimes,
     decoyHistory,
     getDuressAlertContactIds,
-    getUnlockedDuressContactIds,
+    getUnlockedDuressChats,
+    clearUnlockSent,
+    fitVault,
   )
 where
 
@@ -43,11 +45,13 @@ import Data.ByteArray (ScrubbedBytes)
 import qualified Data.ByteArray as BA
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
+import qualified Data.ByteString.Base64 as B64
 import qualified Data.ByteString.Lazy as LB
 import Data.Int (Int64)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time.Clock (UTCTime, getCurrentTime)
-import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), resealVault, vaultKeyBytes, vaultKeyFromBytes)
+import Simplex.Chat.Duress (DuressError, DuressKeyPair (..), SealedVaults (..), VaultKey, WrappedVaultKeys (..), maxVaultContent, resealVault, vaultKeyBytes, vaultKeyFromBytes)
 import Simplex.Chat.Duress.Decoy (DecoyLine (..))
 import Simplex.Chat.Messages (CIStatus (..), SndCIStatusProgress (..))
 import Simplex.Chat.Messages.CIContent (CIContent (..), MsgDirectionI, dbJsonCIContent, toCIContentTag)
@@ -83,7 +87,8 @@ data ContactDuress = ContactDuress
     peerDecoyOpen :: Maybe [DecoyLine],
     ownVaults :: Maybe OwnVaults,
     sessionKey :: Maybe VaultKey,
-    unlockSent :: Bool
+    unlockSent :: Bool,
+    unlockSentAt :: Maybe UTCTime
   }
 
 data OwnVaults = OwnVaults
@@ -92,9 +97,8 @@ data OwnVaults = OwnVaults
   }
 
 -- | A chat item as it is kept in a vault: the stored columns, so that a restored item reads as it did.
--- Edit history, reactions and message records are not kept; an attached file keeps its record,
--- with the random name and the key it was sealed with on lock (lockDuressChat), so it can be
--- read again only through the vault that holds that key.
+-- Edit history, reactions and message records are not kept. A file is kept only with its content,
+-- when it is small enough (fileData); other files of a locked chat are deleted.
 data VaultItem = VaultItem
   { sent :: Bool,
     itemTs :: UTCTime,
@@ -109,6 +113,15 @@ data VaultItem = VaultItem
     hasLink :: Bool,
     createdAt :: UTCTime,
     updatedAt :: UTCTime,
+    timedTTL :: Maybe Int,
+    timedDeleteAt :: Maybe UTCTime,
+    itemDeleted :: Bool,
+    itemDeletedTs :: Maybe UTCTime,
+    itemLive :: Maybe Bool,
+    quotedSharedMsgId :: Maybe B64UrlByteString,
+    quotedSentAt :: Maybe UTCTime,
+    quotedContent :: Maybe Text,
+    quotedSent :: Maybe Bool,
     file :: Maybe VaultFile
   }
 
@@ -122,7 +135,8 @@ data VaultFile = VaultFile
     cryptoNonce :: Maybe B64UrlByteString,
     fileProtocol :: Text,
     fileType :: Text,
-    fileInline :: Maybe Text
+    fileInline :: Maybe Text,
+    fileData :: Maybe B64UrlByteString
   }
 
 $(JQ.deriveJSON defaultJSON ''VaultFile)
@@ -136,14 +150,14 @@ getContactDuress db User {userId} Contact {contactId} =
       db
       [sql|
         SELECT own_public_key, own_private_key, peer_public_key, peer_setup, peer_setup_pending, peer_pending_unlock,
-          peer_alert, peer_decoy, peer_decoy_open, wrapped_vault_keys, vault_a, vault_b, session_key, unlock_sent
+          peer_alert, peer_decoy, peer_decoy_open, wrapped_vault_keys, vault_a, vault_b, session_key, unlock_sent, unlock_sent_at
         FROM contact_duress
         WHERE user_id = ? AND contact_id = ?
       |]
       (userId, contactId)
   where
-    toContactDuress :: (Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe (Binary ByteString)) :. (BoolInt, Maybe (Binary ByteString), Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), BoolInt) -> ContactDuress
-    toContactDuress ((ownPub, ownPriv, peerPub, setup_, setupPending_, pending) :. (BI peerAlert, decoy_, decoyOpen_, wrapped, vaultA, vaultB, sessKey, BI unlockSent)) =
+    toContactDuress :: (Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe (Binary ByteString)) :. (BoolInt, Maybe (Binary ByteString), Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe (Binary ByteString), BoolInt, Maybe UTCTime) -> ContactDuress
+    toContactDuress ((ownPub, ownPriv, peerPub, setup_, setupPending_, pending) :. (BI peerAlert, decoy_, decoyOpen_, wrapped, vaultA, vaultB, sessKey, BI unlockSent, unlockSentAt)) =
       ContactDuress
         { ownKeys = DuressKeyPair <$> bin ownPub <*> (BA.convert <$> bin ownPriv :: Maybe ScrubbedBytes),
           peerPublicKey = bin peerPub,
@@ -155,7 +169,8 @@ getContactDuress db User {userId} Contact {contactId} =
           peerDecoyOpen = decodeJSON =<< decoyOpen_,
           ownVaults = OwnVaults <$> (WrappedVaultKeys <$> bin wrapped) <*> (SealedVaults <$> bin vaultA <*> bin vaultB),
           sessionKey = vaultKeyFromBytes =<< bin sessKey,
-          unlockSent
+          unlockSent,
+          unlockSentAt
         }
     bin = fmap (\(Binary b) -> b)
 
@@ -190,21 +205,27 @@ setPeerSetupPending db user ct setup = updateContactDuress db user ct "peer_setu
 -- | The chat starts unlocked: sessionKey is the real key, the only one this device ever holds outside a session.
 setOwnVaults :: DB.Connection -> User -> Contact -> OwnVaults -> VaultKey -> IO ()
 setOwnVaults db user ct OwnVaults {wrappedKeys = WrappedVaultKeys w, sealedVaults = SealedVaults a b} key =
-  updateContactDuress db user ct "wrapped_vault_keys = ?, vault_a = ?, vault_b = ?, session_key = ?, unlock_sent = 0" (Binary w, Binary a, Binary b, Binary $ vaultKeyBytes key)
+  updateContactDuress db user ct "wrapped_vault_keys = ?, vault_a = ?, vault_b = ?, session_key = ?, unlock_sent = 0, unlock_sent_at = NULL" (Binary w, Binary a, Binary b, Binary $ vaultKeyBytes key)
 
 -- | Nothing locks the chat; Just opens a session with the key the contact returned.
 setOwnSession :: DB.Connection -> User -> Contact -> SealedVaults -> Maybe VaultKey -> IO ()
 setOwnSession db user ct (SealedVaults a b) key_ =
-  updateContactDuress db user ct "vault_a = ?, vault_b = ?, session_key = ?, unlock_sent = 0" (Binary a, Binary b, Binary . vaultKeyBytes <$> key_)
+  updateContactDuress db user ct "vault_a = ?, vault_b = ?, session_key = ?, unlock_sent = 0, unlock_sent_at = NULL" (Binary a, Binary b, Binary . vaultKeyBytes <$> key_)
 
 setUnlockSent :: DB.Connection -> User -> Contact -> IO ()
-setUnlockSent db user ct = updateContactDuress db user ct "unlock_sent = ?" (Only $ BI True)
+setUnlockSent db user ct = do
+  currentTs <- getCurrentTime
+  updateContactDuress db user ct "unlock_sent = ?, unlock_sent_at = ?" (BI True, currentTs)
+
+-- | An unlock that waited too long for the contact's key is sent again with the next message.
+clearUnlockSent :: DB.Connection -> User -> Contact -> IO ()
+clearUnlockSent db user ct = updateContactDuress db user ct "unlock_sent = ?, unlock_sent_at = NULL" (Only $ BI False)
 
 setPeerPendingUnlock :: DB.Connection -> User -> Contact -> WrappedVaultKeys -> IO ()
 setPeerPendingUnlock db user ct (WrappedVaultKeys w) =
   updateContactDuress db user ct "peer_pending_unlock = ?" (Only $ Binary w)
 
--- | The contact's consumed clear phrase is removed from the stored setup; an alert stays until cleared.
+-- | An alert stays until cleared.
 setPeerUnlockAnswered :: DB.Connection -> User -> Contact -> DuressSetup -> Bool -> IO ()
 setPeerUnlockAnswered db user ct setup alert =
   updateContactDuress db user ct "peer_pending_unlock = NULL, peer_setup = ?, peer_alert = ?" (encodeJSON setup, BI alert)
@@ -224,26 +245,46 @@ burnPeerDuress :: DB.Connection -> User -> Contact -> IO ()
 burnPeerDuress db user ct =
   updateContactDuress db user ct "own_public_key = NULL, own_private_key = NULL, peer_setup = NULL, peer_setup_pending = NULL, peer_pending_unlock = NULL, peer_decoy = NULL, peer_decoy_open = NULL, peer_alert = ?" (Only $ BI False)
 
--- | Ends a session in one transaction: the chat's items go into the vault the session key opens,
--- then leave the database. A message received meanwhile cannot be deleted without being kept.
--- sealedFile replaces the record of each file sealed on disk for this lock.
-lockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> (VaultFile -> VaultFile) -> IO (Either DuressError ())
-lockOwnHistory db user ct key vaults sealedFile = do
-  items <- map (\i@VaultItem {file} -> i {file = sealedFile <$> file}) <$> getVaultItems db user ct
-  resealVault key (LB.toStrict $ J.encode items) vaults >>= \case
+-- | Ends a session in one transaction: the chat's newest items that fit go into the vault the session
+-- key opens, then all of them leave the database. A message received meanwhile cannot be deleted
+-- without being considered. vaultFile gives a file's record with its content, or Nothing to drop it.
+-- Returns the items as they were, whose files the caller deletes once this is stored.
+lockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> (VaultFile -> Maybe VaultFile) -> IO (Either DuressError [VaultItem])
+lockOwnHistory db user ct key vaults vaultFile = do
+  items <- getVaultItems db user ct
+  let kept = fitVault $ map (\i@VaultItem {file} -> i {file = vaultFile =<< file}) items
+  resealVault key (LB.toStrict $ J.encode kept) vaults >>= \case
     Left e -> pure $ Left e
     Right vaults' -> do
       deleteContactCIs db user ct
       deleteUntaggedItems db user ct
       setOwnSession db user ct vaults' Nothing
-      pure $ Right ()
+      pure $ Right items
 
--- | Restores the items of whichever vault the returned key opened. Items received while the chat
--- was locked stay, and restored items sort before them by their original creation time.
-unlockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> ByteString -> IO ()
-unlockOwnHistory db user ct key vaults history = do
-  let items = if B.null history then [] else maybe [] id (J.decodeStrict history)
-  forM_ items $ restoreVaultItem db user ct
+-- | The newest items whose encoding fits a vault, oldest first. An item that does not fit with its file
+-- is kept without it; the first item that does not fit at all ends the history.
+fitVault :: [VaultItem] -> [VaultItem]
+fitVault = go (maxVaultContent - 2) [] . reverse
+  where
+    go _ acc [] = acc
+    go room acc (i : is)
+      | size i <= room = go (room - size i) (i : acc) is
+      | Just i' <- withoutFile i, size i' <= room = go (room - size i') (i' : acc) is
+      | otherwise = acc
+    size i = fromIntegral (LB.length $ J.encode i) + 1
+    withoutFile i@VaultItem {file = Just _} = Just i {file = Nothing}
+    withoutFile _ = Nothing
+
+-- | Restores the items of whichever vault the returned key opened, except disappearing messages whose
+-- time has passed. restoreFile writes a kept file back and gives its record. Items received while the
+-- chat was locked stay, and restored items sort before them by their original creation time.
+unlockOwnHistory :: DB.Connection -> User -> Contact -> VaultKey -> SealedVaults -> ByteString -> (VaultFile -> IO (Maybe VaultFile)) -> IO ()
+unlockOwnHistory db user ct key vaults history restoreFile = do
+  now <- getCurrentTime
+  let items = if B.null history then [] else fromMaybe [] (J.decodeStrict history)
+  forM_ (filter (\VaultItem {timedDeleteAt} -> maybe True (> now) timedDeleteAt) items) $ \i@VaultItem {file} -> do
+    file' <- maybe (pure Nothing) restoreFile file
+    restoreVaultItem db user ct i {file = file'}
   setOwnSession db user ct vaults (Just key)
 
 getVaultItems :: DB.Connection -> User -> Contact -> IO [VaultItem]
@@ -254,6 +295,8 @@ getVaultItems db User {userId} Contact {contactId} =
       [sql|
         SELECT i.item_sent, i.item_ts, i.item_content, i.item_text, i.item_status, i.item_content_tag, i.msg_content_tag,
           i.shared_msg_id, i.item_edited, i.item_viewed, i.has_link, i.created_at, i.updated_at,
+          i.timed_ttl, i.timed_delete_at, i.item_deleted, i.item_deleted_ts, i.item_live,
+          i.quoted_shared_msg_id, i.quoted_sent_at, i.quoted_content, i.quoted_sent,
           f.file_name, f.file_path, f.file_size, f.chunk_size, f.ci_file_status, f.file_crypto_key, f.file_crypto_nonce,
           f.protocol, f.file_type, f.file_inline
         FROM chat_items i
@@ -263,8 +306,8 @@ getVaultItems db User {userId} Contact {contactId} =
       |]
       (userId, contactId)
   where
-    toVaultItem :: (BoolInt, UTCTime, Text, Text, Text, Maybe Text, Maybe Text, Maybe (Binary ByteString), Maybe BoolInt, BoolInt) :. (BoolInt, UTCTime, UTCTime) :. (Maybe Text, Maybe Text, Maybe Int64, Maybe Int64, Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe Text) -> VaultItem
-    toVaultItem ((BI sent, itemTs, itemContent, itemText, itemStatus, itemContentTag, msgContentTag, sharedMsgId_, edited_, BI viewed) :. (BI hasLink, createdAt, updatedAt) :. (fileName_, filePath, fileSize_, chunkSize_, fileStatus, cryptoKey_, cryptoNonce_, protocol_, fileType_, fileInline)) =
+    toVaultItem :: (BoolInt, UTCTime, Text, Text, Text, Maybe Text, Maybe Text, Maybe (Binary ByteString), Maybe BoolInt, BoolInt) :. (BoolInt, UTCTime, UTCTime) :. (Maybe Int, Maybe UTCTime, BoolInt, Maybe UTCTime, Maybe BoolInt) :. (Maybe (Binary ByteString), Maybe UTCTime, Maybe Text, Maybe BoolInt) :. (Maybe Text, Maybe Text, Maybe Int64, Maybe Int64, Maybe Text, Maybe (Binary ByteString), Maybe (Binary ByteString), Maybe Text, Maybe Text, Maybe Text) -> VaultItem
+    toVaultItem ((BI sent, itemTs, itemContent, itemText, itemStatus, itemContentTag, msgContentTag, sharedMsgId_, edited_, BI viewed) :. (BI hasLink, createdAt, updatedAt) :. (timedTTL, timedDeleteAt, BI itemDeleted, itemDeletedTs, live_) :. (quotedId_, quotedSentAt, quotedContent, quotedSent_) :. (fileName_, filePath, fileSize_, chunkSize_, fileStatus, cryptoKey_, cryptoNonce_, protocol_, fileType_, fileInline)) =
       VaultItem
         { sent,
           itemTs,
@@ -274,17 +317,27 @@ getVaultItems db User {userId} Contact {contactId} =
           itemContentTag,
           msgContentTag,
           sharedMsgId = b64 <$> sharedMsgId_,
-          edited = (\(BI b) -> b) <$> edited_,
+          edited = unBI <$> edited_,
           viewed,
           hasLink,
           createdAt,
           updatedAt,
+          timedTTL,
+          timedDeleteAt,
+          itemDeleted,
+          itemDeletedTs,
+          itemLive = unBI <$> live_,
+          quotedSharedMsgId = b64 <$> quotedId_,
+          quotedSentAt,
+          quotedContent,
+          quotedSent = unBI <$> quotedSent_,
           file = case (fileName_, fileSize_, chunkSize_, protocol_, fileType_) of
             (Just fileName, Just fileSize, Just chunkSize, Just fileProtocol, Just fileType) ->
-              Just VaultFile {fileName, filePath, fileSize, chunkSize, fileStatus, cryptoKey = b64 <$> cryptoKey_, cryptoNonce = b64 <$> cryptoNonce_, fileProtocol, fileType, fileInline}
+              Just VaultFile {fileName, filePath, fileSize, chunkSize, fileStatus, cryptoKey = b64 <$> cryptoKey_, cryptoNonce = b64 <$> cryptoNonce_, fileProtocol, fileType, fileInline, fileData = Nothing}
             _ -> Nothing
         }
     b64 (Binary b) = B64UrlByteString b
+    unBI (BI b) = b
 
 -- | deleteContactCIs keeps items without a content tag; a vaulted chat must keep none of its items.
 deleteUntaggedItems :: DB.Connection -> User -> Contact -> IO ()
@@ -292,16 +345,22 @@ deleteUntaggedItems db User {userId} Contact {contactId} =
   DB.execute db "DELETE FROM chat_items WHERE user_id = ? AND contact_id = ? AND item_content_tag IS NULL" (userId, contactId)
 
 restoreVaultItem :: DB.Connection -> User -> Contact -> VaultItem -> IO ()
-restoreVaultItem db User {userId} Contact {contactId} VaultItem {sent, itemTs, itemContent, itemText, itemStatus, itemContentTag, msgContentTag, sharedMsgId, edited, viewed, hasLink, createdAt, updatedAt, file} = do
+restoreVaultItem db User {userId} Contact {contactId} VaultItem {sent, itemTs, itemContent, itemText, itemStatus, itemContentTag, msgContentTag, sharedMsgId, edited, viewed, hasLink, createdAt, updatedAt, timedTTL, timedDeleteAt, itemDeleted, itemDeletedTs, itemLive, quotedSharedMsgId, quotedSentAt, quotedContent, quotedSent, file} = do
   DB.execute
     db
     [sql|
       INSERT INTO chat_items (
         user_id, contact_id, item_sent, item_ts, item_content, item_text, item_status, item_content_tag, msg_content_tag,
-        shared_msg_id, item_edited, item_viewed, has_link, created_at, updated_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        shared_msg_id, item_edited, item_viewed, has_link, created_at, updated_at,
+        timed_ttl, timed_delete_at, item_deleted, item_deleted_ts, item_live,
+        quoted_shared_msg_id, quoted_sent_at, quoted_content, quoted_sent
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     |]
-    ((userId, contactId, BI sent, itemTs, itemContent, itemText, itemStatus, itemContentTag, msgContentTag) :. (bin <$> sharedMsgId, BI <$> edited, BI viewed, BI hasLink, createdAt, updatedAt))
+    ( (userId, contactId, BI sent, itemTs, itemContent, itemText, itemStatus, itemContentTag, msgContentTag)
+        :. (bin <$> sharedMsgId, BI <$> edited, BI viewed, BI hasLink, createdAt, updatedAt)
+        :. (timedTTL, timedDeleteAt, BI itemDeleted, itemDeletedTs, BI <$> itemLive)
+        :. (bin <$> quotedSharedMsgId, quotedSentAt, quotedContent, BI <$> quotedSent)
+    )
   forM_ file $ \VaultFile {fileName, filePath, fileSize, chunkSize, fileStatus, cryptoKey, cryptoNonce, fileProtocol, fileType, fileInline} -> do
     itemId <- insertedRowId db
     DB.execute
@@ -328,7 +387,8 @@ decoyHistory :: [DecoyLine] -> IO ByteString
 decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
   where
     toItem DecoyLine {decoySent, decoyText, decoyTs} = do
-      sharedId <- getRandomBytes 24
+      -- as real shared message IDs: base64 of 12 random bytes
+      sharedId <- B64.encode <$> getRandomBytes 12
       let mc = MCText decoyText
           (itemContent, itemContentTag, itemStatus)
             | decoySent = stored (CISndMsgContent mc) (CISSndRcvd MROk SSPComplete)
@@ -344,10 +404,19 @@ decoyHistory ls = LB.toStrict . J.encode <$> mapM toItem ls
             msgContentTag = Just $ safeDecodeUtf8 $ strEncode MCText_,
             sharedMsgId = Just $ B64UrlByteString sharedId,
             edited = Nothing,
-            viewed = decoySent,
+            viewed = True,
             hasLink = False,
             createdAt = decoyTs,
             updatedAt = decoyTs,
+            timedTTL = Nothing,
+            timedDeleteAt = Nothing,
+            itemDeleted = False,
+            itemDeletedTs = Nothing,
+            itemLive = Nothing,
+            quotedSharedMsgId = Nothing,
+            quotedSentAt = Nothing,
+            quotedContent = Nothing,
+            quotedSent = Nothing,
             file = Nothing
           }
     stored :: MsgDirectionI d => CIContent d -> CIStatus d -> (Text, Text, Text)
@@ -357,6 +426,7 @@ getDuressAlertContactIds :: DB.Connection -> User -> IO [Int64]
 getDuressAlertContactIds db User {userId} =
   map fromOnly <$> DB.query db "SELECT contact_id FROM contact_duress WHERE user_id = ? AND peer_alert = 1" (Only userId)
 
-getUnlockedDuressContactIds :: DB.Connection -> User -> IO [Int64]
-getUnlockedDuressContactIds db User {userId} =
-  map fromOnly <$> DB.query db "SELECT contact_id FROM contact_duress WHERE user_id = ? AND session_key IS NOT NULL" (Only userId)
+-- | The unlocked chats of every user, hidden ones too.
+getUnlockedDuressChats :: DB.Connection -> IO [(Int64, Int64)]
+getUnlockedDuressChats db =
+  DB.query_ db "SELECT user_id, contact_id FROM contact_duress WHERE session_key IS NOT NULL"

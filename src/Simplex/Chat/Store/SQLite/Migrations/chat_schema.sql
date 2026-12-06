@@ -1050,6 +1050,7 @@ CREATE TABLE contact_duress(
   vault_b BLOB,
   session_key BLOB,
   unlock_sent INTEGER NOT NULL DEFAULT 0,
+  unlock_sent_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 ) STRICT;

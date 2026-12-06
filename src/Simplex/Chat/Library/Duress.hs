@@ -26,23 +26,24 @@ module Simplex.Chat.Library.Duress
   )
 where
 
+import qualified Control.Exception as E
 import Control.Logger.Simple (logError)
 import Control.Monad (forM_, unless, void, when)
 import Control.Monad.Except (runExceptT)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Reader (asks)
-import qualified Control.Exception as E
 import Crypto.Random (getRandomBytes)
 import qualified Data.Aeson as J
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Base64.URL as B64
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as LB
-import Data.List (find)
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Int (Int64)
+import qualified Data.Map.Strict as M
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Time.Clock (getCurrentTime)
+import Data.Time.Clock (NominalDiffTime, diffUTCTime, getCurrentTime)
 import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Duress.Decoy (DecoyLine, decoySeedLen, generateDecoy, mirrorDecoy)
 import Simplex.Chat.Controller
@@ -50,17 +51,17 @@ import Simplex.Chat.Library.Internal (chatStoreCxt, sendDirectContactMessage)
 import Simplex.Chat.Protocol
 import Simplex.Chat.Store.Direct (getContact)
 import Simplex.Chat.Store.Duress
+import Simplex.Chat.Store.Profiles (getUser)
 import Simplex.Chat.Types
-import Simplex.Chat.Util (encryptFile)
-import qualified Simplex.Messaging.Crypto as C
-import Simplex.Messaging.Crypto.File (CryptoFileArgs (..))
-import qualified Simplex.Messaging.Crypto.File as CF
-import System.Directory (removeFile, renameFile)
-import System.FilePath ((</>))
-import UnliftIO.STM (atomically)
 import Simplex.Messaging.Compression (compress1, limitDecompress1)
+import qualified Simplex.Messaging.Crypto as C
+import Simplex.Messaging.Crypto.File (CryptoFile (..), CryptoFileArgs (..))
+import qualified Simplex.Messaging.Crypto.File as CF
 import Simplex.Messaging.Encoding (smpDecode, smpEncode)
 import Simplex.Messaging.Util (catchAllErrors, safeDecodeUtf8, tshow)
+import System.Directory (removeFile)
+import System.FilePath ((</>))
+import UnliftIO.STM (atomically)
 
 -- | Hashes the user's phrases, sends them to the contact and keeps no copy. The contact must be
 -- verified: the setup trusts the connection not to be intercepted.
@@ -77,7 +78,20 @@ setDuressPhrases user ct clear duress = do
 -- | The first setup applies at once. A later one waits for this user to accept it in person:
 -- whoever holds the contact's phone could otherwise replace their phrases with ones they know.
 receiveDuressSetup :: User -> Contact -> DuressSetup -> CM ()
-receiveDuressSetup user ct setup = do
+receiveDuressSetup user ct setup
+  | not (validDuressSetup setup) = logError "x.duress.setup: invalid"
+  | otherwise = receiveValidDuressSetup user ct setup
+
+-- | As the apps make it: 1 to maxClearPhrases clear phrases, 2 to 4 words each, 32-byte hashes, a 16-byte salt,
+-- and a 32-byte key, so that checking a message costs a bounded number of hashes.
+validDuressSetup :: DuressSetup -> Bool
+validDuressSetup DuressSetup {publicKey = B64UrlByteString pub, salt = B64UrlByteString s, clearPhrases, duressPhrase} =
+  B.length pub == 32 && B.length s == 16 && not (null clearPhrases) && length clearPhrases <= D.maxClearPhrases && all validHash (duressPhrase : clearPhrases)
+  where
+    validHash DuressPhraseHash {wordCount, phraseHash = B64UrlByteString h} = wordCount >= 2 && wordCount <= 4 && B.length h == 32
+
+receiveValidDuressSetup :: User -> Contact -> DuressSetup -> CM ()
+receiveValidDuressSetup user ct setup = do
   d_ <- withStore' $ \db -> getContactDuress db user ct
   case peerSetup =<< d_ of
     Nothing -> do
@@ -96,9 +110,12 @@ acceptDuressSetup user ct = do
 
 applyPeerSetup :: User -> Contact -> Maybe ContactDuress -> DuressSetup -> CM ()
 applyPeerSetup user ct d_ setup@DuressSetup {publicKey = B64UrlByteString peerPub} = do
-  withStore' $ \db -> setPeerDuressSetup db user ct peerPub setup
-  -- keys wrapped to a previous key of the contact can no longer be returned: the vaults are made again
+  -- the contact's key changes only after they destroyed the previous one, which no vault key can be
+  -- returned from: the open session is locked, so it is not kept as the real history, and the vaults
+  -- are made again with an empty real history
   let keyChanged = maybe False (\d -> peerPublicKey d /= Just peerPub && isJust (ownVaults d)) d_
+  when keyChanged $ lockDuressChat user ct
+  withStore' $ \db -> setPeerDuressSetup db user ct peerPub setup
   createOwnVaults_ keyChanged user ct
 
 createOwnVaults :: User -> Contact -> CM ()
@@ -149,9 +166,12 @@ maxDecoyCopyLength = 8192
 sendDuressUnlockIfLocked :: User -> Contact -> CM ()
 sendDuressUnlockIfLocked user ct =
   withStore' (\db -> getContactDuress db user ct) >>= \case
-    Just ContactDuress {ownVaults = Just OwnVaults {wrappedKeys = D.WrappedVaultKeys w}, sessionKey = Nothing, unlockSent = False} -> do
-      void $ sendDirectContactMessage user ct $ XDuressUnlock $ B64UrlByteString w
-      withStore' $ \db -> setUnlockSent db user ct
+    Just ContactDuress {ownVaults = Just OwnVaults {wrappedKeys = D.WrappedVaultKeys w}, sessionKey = Nothing, unlockSent, unlockSentAt} -> do
+      now <- liftIO getCurrentTime
+      -- an unlock whose answer did not come in time is sent again
+      when (not unlockSent || maybe True (\t -> diffUTCTime now t > unlockKeyTimeout) unlockSentAt) $ do
+        void $ sendDirectContactMessage user ct $ XDuressUnlock $ B64UrlByteString w
+        withStore' $ \db -> setUnlockSent db user ct
     _ -> pure ()
 
 receiveDuressUnlock :: User -> Contact -> B64UrlByteString -> CM ()
@@ -179,96 +199,81 @@ answerDuressUnlock user ct MsgContainer {content} =
             toView $ CEvtContactDuressAlert user ct ls
     _ -> pure ()
 
+-- | A key that arrives later than unlockKeyTimeout after the unlock opens nothing, so the history is not
+-- restored while nobody is at the chat; the next message sends the unlock again.
 receiveDuressKey :: User -> Contact -> B64UrlByteString -> CM ()
 receiveDuressKey user ct (B64UrlByteString k) =
   withStore' (\db -> getContactDuress db user ct) >>= \case
-    Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Nothing, unlockSent = True} ->
-      case D.vaultKeyFromBytes k of
-        Just vKey | Just history <- D.openVault vKey sealedVaults -> do
-          withStore' $ \db -> unlockOwnHistory db user ct vKey sealedVaults history
-          toView $ CEvtDuressChatUnlocked user ct
-        _ -> logError "x.duress.key opens no vault"
+    Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Nothing, unlockSent = True, unlockSentAt} -> do
+      now <- liftIO getCurrentTime
+      if maybe True (\t -> diffUTCTime now t > unlockKeyTimeout) unlockSentAt
+        then withStore' $ \db -> clearUnlockSent db user ct
+        else case D.vaultKeyFromBytes k of
+          Just vKey | Just history <- D.openVault vKey sealedVaults -> do
+            restoreFile <- restoreVaultFile
+            withStore' $ \db -> unlockOwnHistory db user ct vKey sealedVaults history restoreFile
+            toView $ CEvtDuressChatUnlocked user ct
+          _ -> logError "x.duress.key opens no vault"
     _ -> logError "x.duress.key without a pending unlock"
 
+unlockKeyTimeout :: NominalDiffTime
+unlockKeyTimeout = 300
+
 -- | Moves the chat's items into the vault this session opened and drops the session key.
--- Their files are sealed first; an original is removed only once the lock is stored.
+-- Small complete files go into the vault with their items; every file of the chat is deleted from
+-- the files folder once the lock is stored, so no file of a locked chat stays on the device.
 lockDuressChat :: User -> Contact -> CM ()
 lockDuressChat user ct =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just ContactDuress {ownVaults = Just OwnVaults {sealedVaults}, sessionKey = Just vKey} -> do
-      sealed <- sealChatFiles user ct
-      withStore' (\db -> lockOwnHistory db user ct vKey sealedVaults (sealedFileRecord sealed)) >>= \case
-        Left e -> liftIO (mapM_ undoSealFile sealed) >> duressE (Left e)
-        Right () -> do
-          liftIO $ mapM_ finishSealFile sealed
-          toView $ CEvtDuressChatLocked user ct
+      folder_ <- chatReadVar filesFolder
+      contents <- maybe (pure M.empty) (\folder -> withStore' (\db -> getVaultItems db user ct) >>= liftIO . readVaultFiles folder) folder_
+      withStore' (\db -> lockOwnHistory db user ct vKey sealedVaults (vaultFile contents)) >>= duressE >>= \items ->
+        forM_ folder_ $ \folder -> liftIO $ forM_ items $ \case
+          VaultItem {file = Just VaultFile {filePath = Just path}} -> void $ E.try @E.SomeException $ removeFile $ folder </> T.unpack path
+          _ -> pure ()
+      toView $ CEvtDuressChatLocked user ct
     _ -> pure ()
-
--- | A file of a locked chat, moved to a random name in the files folder and encrypted with a
--- new key that only the vault holds, so neither its name nor its content stays readable.
-data SealedFile = SealedFile
-  { storedPath :: Text,
-    sealedName :: Text,
-    originalPath :: FilePath,
-    sealedPath :: FilePath,
-    newArgs :: Maybe CryptoFileArgs
-  }
-
--- | Seals the complete files of the chat's items, when the apps keep files in a files folder.
--- A file that was encrypted locally keeps its key and is only renamed.
-sealChatFiles :: User -> Contact -> CM [SealedFile]
-sealChatFiles user ct =
-  chatReadVar filesFolder >>= \case
-    Nothing -> pure []
-    Just folder -> do
-      files <- withStore' $ \db -> mapMaybe (\VaultItem {file} -> file) <$> getVaultItems db user ct
-      g <- asks random
-      catMaybes <$> mapM (sealFile folder g) files
   where
-    sealFile folder g VaultFile {filePath = Just storedPath, fileStatus, cryptoKey}
-      | fileStatus `elem` [Just "snd_complete", Just "rcv_complete"] = do
-          let originalPath = folder </> T.unpack storedPath
-          sealedName <- liftIO $ safeDecodeUtf8 . B64.encodeUnpadded <$> getRandomBytes 18
-          let sealedPath = folder </> T.unpack sealedName
-          newArgs <- if isJust cryptoKey then pure Nothing else Just <$> atomically (CF.randomArgs g)
-          r <- liftIO $ E.try $ case newArgs of
-            Nothing -> renameFile originalPath sealedPath
-            Just cfArgs -> runExceptT (encryptFile originalPath sealedPath cfArgs) >>= either (E.throwIO . userError) pure
+    vaultFile contents VaultFile {fileName, filePath = path_, fileSize, chunkSize, fileStatus, fileProtocol, fileType, fileInline} = do
+      content <- (`M.lookup` contents) =<< path_
+      Just VaultFile {fileName, filePath = Nothing, fileSize, chunkSize, fileStatus, cryptoKey = Nothing, cryptoNonce = Nothing, fileProtocol, fileType, fileInline, fileData = Just $ B64UrlByteString content}
+
+-- | Contents of the complete files small enough to keep in a vault (as images and voice messages
+-- the apps send), newest first, until a vault would be full.
+readVaultFiles :: FilePath -> [VaultItem] -> IO (M.Map Text ByteString)
+readVaultFiles folder = go 0 M.empty . reverse
+  where
+    go :: Int -> M.Map Text ByteString -> [VaultItem] -> IO (M.Map Text ByteString)
+    go _ m [] = pure m
+    go total m (VaultItem {file = Just VaultFile {filePath = Just path, fileSize, fileStatus, cryptoKey, cryptoNonce}} : is)
+      | fileStatus `elem` [Just "snd_complete", Just "rcv_complete"] && fileSize <= maxVaultFileSize && total + fromIntegral fileSize <= D.maxVaultContent = do
+          let args = CFArgs <$> (either (const Nothing) Just . C.sbKey . unB64 =<< cryptoKey) <*> (either (const Nothing) Just . C.cbNonce . unB64 =<< cryptoNonce)
+          r <- runExceptT $ CF.readFile $ CryptoFile (folder </> T.unpack path) (if isJust cryptoKey then args else Nothing)
           case r of
-            Left (e :: E.SomeException) -> do
-              logError $ "duress: file not sealed: " <> tshow e
-              liftIO $ when (isJust newArgs) $ void (E.try @E.SomeException $ removeFile sealedPath)
-              pure Nothing
-            Right () -> pure $ Just SealedFile {storedPath, sealedName, originalPath, sealedPath, newArgs}
-    sealFile _ _ _ = pure Nothing
+            Right content -> go (total + fromIntegral fileSize) (M.insert path (LB.toStrict content) m) is
+            Left _ -> go total m is
+    go total m (_ : is) = go total m is
+    unB64 (B64UrlByteString b) = b
 
-sealedFileRecord :: [SealedFile] -> VaultFile -> VaultFile
-sealedFileRecord sealed f@VaultFile {fileName, filePath, fileSize, chunkSize, fileStatus, cryptoKey, cryptoNonce, fileProtocol, fileType, fileInline} =
-  case find (\SealedFile {storedPath} -> filePath == Just storedPath) sealed of
-    Nothing -> f
-    Just SealedFile {sealedName, newArgs} ->
-      VaultFile
-        { fileName,
-          filePath = Just sealedName,
-          fileSize,
-          chunkSize,
-          fileStatus,
-          cryptoKey = maybe cryptoKey (\CFArgs {fileKey} -> Just $ B64UrlByteString $ C.unSbKey fileKey) newArgs,
-          cryptoNonce = maybe cryptoNonce (\CFArgs {fileNonce} -> Just $ B64UrlByteString $ C.unCbNonce fileNonce) newArgs,
-          fileProtocol,
-          fileType,
-          fileInline
-        }
+maxVaultFileSize :: Int64
+maxVaultFileSize = 261120
 
-undoSealFile :: SealedFile -> IO ()
-undoSealFile SealedFile {originalPath, sealedPath, newArgs} =
-  void $ E.try @E.SomeException $ case newArgs of
-    Nothing -> renameFile sealedPath originalPath
-    Just _ -> removeFile sealedPath
-
-finishSealFile :: SealedFile -> IO ()
-finishSealFile SealedFile {originalPath, newArgs} =
-  forM_ newArgs $ \_ -> void $ E.try @E.SomeException $ removeFile originalPath
+-- | A kept file is written back encrypted with a new key, under a new random name.
+restoreVaultFile :: CM (VaultFile -> IO (Maybe VaultFile))
+restoreVaultFile = do
+  folder_ <- chatReadVar filesFolder
+  g <- asks random
+  pure $ \VaultFile {fileName, fileSize, chunkSize, fileStatus, fileProtocol, fileType, fileInline, fileData} -> case (folder_, fileData) of
+    (Just folder, Just (B64UrlByteString content)) -> do
+      name <- safeDecodeUtf8 . B64.encodeUnpadded <$> getRandomBytes 18
+      cfArgs@CFArgs {fileKey, fileNonce} <- atomically $ CF.randomArgs g
+      r <- runExceptT $ CF.writeFile (CryptoFile (folder </> T.unpack name) (Just cfArgs)) (LB.fromStrict content)
+      pure $ case r of
+        Right () ->
+          Just VaultFile {fileName, filePath = Just name, fileSize, chunkSize, fileStatus, cryptoKey = Just $ B64UrlByteString $ C.unSbKey fileKey, cryptoNonce = Just $ B64UrlByteString $ C.unCbNonce fileNonce, fileProtocol, fileType, fileInline, fileData = Nothing}
+        Left _ -> Nothing
+    _ -> pure Nothing
 
 -- | A wrong key (the clear phrase returns the real one) or a damaged copy opens nothing.
 openPeerDecoy :: D.VaultKey -> ByteString -> [DecoyLine]
@@ -301,12 +306,18 @@ getDuressInfo user ct = toInfo <$> withStore' (\db -> getContactDuress db user c
           }
 
 -- | For the apps to call when they go to the background, the screen turns off, or on a panic gesture.
-lockAllDuressChats :: User -> CM ()
-lockAllDuressChats user = do
-  ctIds <- withStore' $ \db -> getUnlockedDuressContactIds db user
+-- | Locks the unlocked chats of every user, hidden ones too: on hiding the app, after inactivity,
+-- on the panic gesture, and when the chat starts, after a crash or a forced stop.
+lockAllDuressChats :: CM ()
+lockAllDuressChats = do
+  chats <- withStore' getUnlockedDuressChats
   cxt <- chatStoreCxt
-  forM_ ctIds $ \ctId ->
-    (withStore (\db -> getContact db cxt user ctId) >>= lockDuressChat user) `catchAllErrors` eToView
+  forM_ chats $ \(userId, ctId) ->
+    ( do
+        user <- withStore (`getUser` userId)
+        withStore (\db -> getContact db cxt user ctId) >>= lockDuressChat user
+    )
+      `catchAllErrors` eToView
 
 duressE :: Either D.DuressError a -> CM a
 duressE = either (throwCmdError . show) pure

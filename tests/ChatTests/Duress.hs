@@ -29,7 +29,7 @@ import Database.SQLite.Simple (Only (..))
 chatDuressTests :: SpecWith TestParams
 chatDuressTests = do
   it "clear phrase unlocks without alert, duress and wrong phrases alert the contact" testDuressUnlock
-  it "clear phrases are single-use" testDuressClearPhraseSingleUse
+  it "clear phrases can be used again" testDuressClearPhraseReused
   it "contact can force a relock" testDuressRequestCheck
   it "phrases need a verified contact" testDuressNeedsVerification
   it "changed phrases apply only after the contact accepts them" testDuressChangedPhrases
@@ -37,7 +37,7 @@ chatDuressTests = do
   it "contact sees the decoy the user's screen shows, only after a duress unlock" testDuressContactSeesDecoy
   it "apps read the duress state, the contacts under duress, and lock all chats at once" testDuressAppState
   it "duress app fixtures" testDuressAppFixtures
-  it "files are sealed on disk while the chat is locked" testDuressSealsFiles
+  it "small files are kept only inside the vault while the chat is locked" testDuressSealsFiles
 
 testDuressUnlock :: HasCallStack => TestParams -> IO ()
 testDuressUnlock =
@@ -60,8 +60,8 @@ testDuressUnlock =
     bob ##> "/_duress clear @2"
     bob <## "ok"
 
-testDuressClearPhraseSingleUse :: HasCallStack => TestParams -> IO ()
-testDuressClearPhraseSingleUse =
+testDuressClearPhraseReused :: HasCallStack => TestParams -> IO ()
+testDuressClearPhraseReused =
   testChat2 aliceProfile bobProfile $ \alice bob -> do
     setupDuress alice bob
     lockChat alice
@@ -70,9 +70,13 @@ testDuressClearPhraseSingleUse =
     alice <## "bob: chat unlocked"
     lockChat alice
     alice #> "@bob orange kettle later?"
-    bob <## "alice: duress"
     bob <# "alice> orange kettle later?"
     alice <## "bob: chat unlocked"
+    -- no alert for the second use
+    bob ##> "/_duress info @2"
+    bob <## "alice: duress"
+    bob <## "own phrases: yes, contact phrases: yes, changed: no"
+    bob <## "alert: no, protected: yes, locked: no"
 
 testDuressRequestCheck :: HasCallStack => TestParams -> IO ()
 testDuressRequestCheck =
@@ -134,6 +138,9 @@ testDuressHistory =
     take 1 decoy `shouldBe` [(1, "chat banner")]
     last decoy `shouldBe` (1, "blue whale bay")
     any (`elem` decoy) [(1, "the real plan"), (0, "noted")] `shouldBe` False
+    -- decoy items have shared message IDs and read flags as real items do
+    withCCTransaction alice (\db -> DB.query_ db "SELECT DISTINCT length(shared_msg_id) FROM chat_items WHERE shared_msg_id IS NOT NULL") `shouldReturn` [Only (16 :: Int)]
+    withCCTransaction alice (\db -> DB.query_ db "SELECT count(1) FROM chat_items WHERE item_viewed = 0 AND item_sent = 0 AND item_status = 'rcv_read'") `shouldReturn` [Only (0 :: Int)]
     alice #> "@bob just small talk"
     bob <# "alice> just small talk"
     lockChat alice
@@ -270,25 +277,23 @@ testDuressSealsFiles =
     bob <## "use /fr 1 [<dir>/ | <path>] to receive it"
     alice <## "completed uploading file 1 (test.jpg) for bob"
     lockChat alice
-    -- neither the original name nor a readable copy stays in the folder
-    sealed <- listDirectory aliceFiles
-    length sealed `shouldBe` 1
-    sealed `shouldNotBe` ["test.jpg"]
-    sealedContent <- B.readFile (aliceFiles </> head sealed)
-    (original `B.isInfixOf` sealedContent) `shouldBe` False
-    -- duress: the file stays sealed, with no record of it
+    -- the file is kept only inside the vault: none of the chat's files stays in the folder
+    listDirectory aliceFiles `shouldReturn` []
+    -- duress: nothing of the file comes back
     alice #> "@bob blue whale bay"
     bob <## "alice: duress"
     bob <# "alice> blue whale bay"
     alice <## "bob: chat unlocked"
     fileRecords alice `shouldReturn` []
+    listDirectory aliceFiles `shouldReturn` []
     lockChat alice
-    -- clear: the record comes back with the sealed file and its new key
+    -- clear: the file is written back, encrypted with a new key under a new name
     alice #> "@bob silver canoe"
     bob <# "alice> silver canoe"
     alice <## "bob: chat unlocked"
     [(path, Just key, Just nonce)] <- fileRecords alice
-    path `shouldBe` head sealed
+    listDirectory aliceFiles `shouldReturn` [path]
+    path `shouldNotBe` "test.jpg"
     Right restored <- runExceptT $ CF.readFile $ CryptoFile (aliceFiles </> path) (Just $ CFArgs (C.unsafeSbKey key) (either error id $ C.cbNonce nonce))
     LB.toStrict restored `shouldBe` original
   where

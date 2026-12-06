@@ -11,8 +11,8 @@
 -- So the user's own device holds nothing that depends on the user's phrases:
 -- only the peer's device stores their salted hashes and decides the outcome.
 --
--- Each chat keeps two history vaults on the device, real and decoy, always of equal
--- length, in random order. Their keys are wrapped once to the peer's duress public key
+-- Each chat keeps two history vaults on the device, real and decoy, both always of
+-- one fixed size whatever they hold, in random order. Their keys are wrapped once to the peer's duress public key
 -- and then dropped, so the device alone opens neither vault. At the start of each
 -- session the peer's device returns the real key for a clear phrase, and the decoy
 -- key for the duress phrase, a wrong phrase or none. The device keeps the returned key
@@ -31,6 +31,7 @@ module Simplex.Chat.Duress
     UnlockAnswer (..),
     maxClearPhrases,
     maxScannedWords,
+    maxVaultContent,
     newDuressKeyPair,
     newPhraseRecord,
     newVaultKeys,
@@ -64,10 +65,11 @@ import qualified Data.ByteArray as BA
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.Char (isAlphaNum)
-import Data.List (findIndex, nub)
+import Data.List (nub)
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Normalize as TN
 import Data.Text.Encoding (encodeUtf8)
 import Data.Word (Word8)
 
@@ -81,6 +83,7 @@ data DuressError
   | DEBadSecretKey
   | DEBadWrappedKeys
   | DEVaultKeyMismatch
+  | DEVaultFull
   | DECrypto String
   deriving (Eq, Show)
 
@@ -191,8 +194,9 @@ validatePhrases clear duress = do
       when (length ws > maxPhraseWords) $ Left DEPhraseTooLong
       pure ws
 
+-- | NFKC first, so the same phrase typed on different keyboards gives the same words.
 normalizeWords :: Text -> [Text]
-normalizeWords = T.words . T.map (\c -> if isAlphaNum c then c else ' ') . T.toLower
+normalizeWords = T.words . T.map (\c -> if isAlphaNum c then c else ' ') . T.toLower . TN.normalize TN.NFKC
 
 hashPhrase :: ByteString -> [Text] -> Either DuressError PhraseHash
 hashPhrase salt ws = PhraseHash (length ws) <$> argon2 salt (T.unwords ws)
@@ -225,9 +229,13 @@ wrapVaultKeys peerPub VaultKeys {realKey = VaultKey r, decoyKey = VaultKey d} =
       eph <- X25519.generateSecretKey
       nonce <- getRandomBytes nonceLen
       let ephPub = BA.convert (X25519.toPublic eph) :: ByteString
-          key = wrapKey (X25519.dh pk eph) ephPub peerPub
+          shared = X25519.dh pk eph
+          key = wrapKey shared ephPub peerPub
           plain = BA.convert r <> BA.convert d :: ByteString
-      pure $ (\ct -> WrappedVaultKeys $ ephPub <> nonce <> ct) <$> aeadSeal key nonce wrapAD plain
+      pure $
+        if lowOrder shared
+          then Left DEBadPublicKey
+          else (\ct -> WrappedVaultKeys $ ephPub <> nonce <> ct) <$> aeadSeal key nonce wrapAD plain
 
 unwrapVaultKeys :: DuressKeyPair -> WrappedVaultKeys -> Either DuressError VaultKeys
 unwrapVaultKeys DuressKeyPair {duressPublicKey, duressSecretKey} (WrappedVaultKeys w) = do
@@ -236,10 +244,16 @@ unwrapVaultKeys DuressKeyPair {duressPublicKey, duressSecretKey} (WrappedVaultKe
   unless (B.length ct == 2 * vaultKeyLen + tagLen) $ Left DEBadWrappedKeys
   sk <- either (const $ Left DEBadSecretKey) Right $ cryptoE (X25519.secretKey duressSecretKey)
   epk <- either (const $ Left DEBadWrappedKeys) Right $ cryptoE (X25519.publicKey ephPub)
-  let key = wrapKey (X25519.dh epk sk) ephPub duressPublicKey
+  let shared = X25519.dh epk sk
+      key = wrapKey shared ephPub duressPublicKey
+  when (lowOrder shared) $ Left DEBadWrappedKeys
   plain <- maybe (Left DEBadWrappedKeys) Right =<< aeadOpen key nonce wrapAD ct
   let (r, d) = B.splitAt vaultKeyLen plain
   pure VaultKeys {realKey = VaultKey $ BA.convert r, decoyKey = VaultKey $ BA.convert d}
+
+-- | A low-order public key gives an all-zero shared secret, which anyone could derive.
+lowOrder :: X25519.DhSecret -> Bool
+lowOrder shared = constEq (BA.convert shared :: ByteString) (B.replicate 32 0)
 
 wrapKey :: X25519.DhSecret -> ByteString -> ByteString -> ScrubbedBytes
 wrapKey shared ephPub peerPub = HKDF.expand (HKDF.extract (ephPub <> peerPub) shared :: HKDF.PRK SHA256) ("veil duress wrap v1" :: ByteString) 32
@@ -249,7 +263,7 @@ wrapAD = "veil.duress.wrap.v1"
 vaultAD = "veil.duress.vault.v1"
 decoyCopyAD = "veil.duress.decoy.v1"
 
--- | Seals the initial real and decoy history, both extended to one length, in random order.
+-- | Seals the initial real and decoy history in random order.
 sealVaults :: VaultKeys -> ByteString -> ByteString -> IO (Either DuressError SealedVaults)
 sealVaults VaultKeys {realKey, decoyKey} real decoy = do
   r_ <- sealVault realKey real
@@ -257,37 +271,33 @@ sealVaults VaultKeys {realKey, decoyKey} real decoy = do
   case (,) <$> r_ <*> d_ of
     Left e -> pure $ Left e
     Right (r, d) -> do
-      let len = max (B.length r) (B.length d)
-      r' <- extendTo len r
-      d' <- extendTo len d
       swap <- odd . B.head <$> getRandomBytes 1
-      pure $ Right $ if swap then SealedVaults d' r' else SealedVaults r' d'
+      pure $ Right $ if swap then SealedVaults d r else SealedVaults r d
 
--- | Re-seals, with new content, whichever vault the session key opens, and extends both
--- vaults to one length. Vaults only grow, and both grow together.
+-- | Re-seals, with new content, whichever vault the session key opens. The other vault is unchanged.
 resealVault :: VaultKey -> ByteString -> SealedVaults -> IO (Either DuressError SealedVaults)
 resealVault key content vaults@SealedVaults {vaultA, vaultB} = case vaultSlot key vaults of
   Nothing -> pure $ Left DEVaultKeyMismatch
   Just useA ->
     sealVault key content >>= \case
       Left e -> pure $ Left e
-      Right new -> do
-        let other = if useA then vaultB else vaultA
-            len = max (B.length new) (B.length other)
-        new' <- extendTo len new
-        other' <- extendTo len other
-        pure $ Right $ if useA then SealedVaults new' other' else SealedVaults other' new'
+      Right new -> pure $ Right $ if useA then SealedVaults new vaultB else SealedVaults vaultA new
 
+-- | Every vault is padded inside its ciphertext to vaultSize, so a key that opens one vault shows
+-- the whole blob in use: no vault's size says anything about the other's content.
 sealVault :: VaultKey -> ByteString -> IO (Either DuressError ByteString)
-sealVault (VaultKey k) plain = do
-  nonce <- getRandomBytes nonceLen
-  pure $ (nonce <>) <$> aeadSeal k nonce vaultAD (pad (bucketSize $ 4 + B.length plain) plain)
+sealVault (VaultKey k) plain
+  | B.length plain > maxVaultContent = pure $ Left DEVaultFull
+  | otherwise = do
+      nonce <- getRandomBytes nonceLen
+      pure $ (nonce <>) <$> aeadSeal k nonce vaultAD (pad vaultSize plain)
 
--- | Random filler after the ciphertext hides how much of a vault is in use.
-extendTo :: Int -> ByteString -> IO ByteString
-extendTo len blob
-  | B.length blob >= len = pure blob
-  | otherwise = (blob <>) <$> getRandomBytes (len - B.length blob)
+vaultSize :: Int
+vaultSize = 4 * 1024 * 1024
+
+-- | The most a vault holds; the store keeps the newest items that fit.
+maxVaultContent :: Int
+maxVaultContent = vaultSize - 4
 
 -- | The owner's device does not know which vault a returned key opens; it shows whichever opens.
 openVault :: VaultKey -> SealedVaults -> Maybe ByteString
@@ -313,17 +323,10 @@ vaultSlot key SealedVaults {vaultA, vaultB}
   | isJust (openBlob key vaultB) = Just False
   | otherwise = Nothing
 
--- | The ciphertext length is one of the size buckets; each is tried, smallest first.
 openBlob :: VaultKey -> ByteString -> Maybe ByteString
-openBlob (VaultKey k) blob = firstJust $ map tryLen $ takeWhile fits $ iterate (* 2) 4096
-  where
-    (nonce, rest) = B.splitAt nonceLen blob
-    fits n = n + tagLen <= B.length rest
-    tryLen n = either (const Nothing) (>>= unpad) $ aeadOpen k nonce vaultAD (B.take (n + tagLen) rest)
-    firstJust = foldr (\x acc -> maybe acc Just x) Nothing
-
-bucketSize :: Int -> Int
-bucketSize n = until (>= n) (* 2) 4096
+openBlob (VaultKey k) blob =
+  let (nonce, rest) = B.splitAt nonceLen blob
+   in either (const Nothing) (>>= unpad) $ aeadOpen k nonce vaultAD rest
 
 pad :: Int -> ByteString -> ByteString
 pad size bs = encodeLen (B.length bs) <> bs <> B.replicate (size - 4 - B.length bs) 0
@@ -341,8 +344,8 @@ encodeLen n = B.pack [byte 24, byte 16, byte 8, byte 0]
   where
     byte s = fromIntegral ((n `shiftR` s) .&. 0xff) :: Word8
 
--- | Scans the start of a message for the duress phrase and the unused clear phrases.
--- The duress phrase wins when both appear. A matched clear phrase is consumed.
+-- | Scans the start of a message for the duress phrase and the clear phrases.
+-- The duress phrase wins when both appear. Clear phrases can be used again.
 checkPhrase :: PhraseRecord -> Text -> Either DuressError (PhraseCheck, PhraseRecord)
 checkPhrase record@PhraseRecord {phraseSalt, clearPhrases, duressPhrase} msg = do
   let ws = take maxScannedWords $ normalizeWords msg
@@ -353,9 +356,7 @@ checkPhrase record@PhraseRecord {phraseSalt, clearPhrases, duressPhrase} msg = d
   pure $
     if found duressPhrase
       then (PCDuress, record)
-      else case findIndex found clearPhrases of
-        Just i -> (PCClear, record {clearPhrases = take i clearPhrases <> drop (i + 1) clearPhrases})
-        Nothing -> (PCNotFound, record)
+      else if any found clearPhrases then (PCClear, record) else (PCNotFound, record)
   where
     hashWindow n w = (n,) <$> argon2 phraseSalt (T.unwords w)
     windowsOf n ws = [take n (drop i ws) | i <- [0 .. length ws - n]]

@@ -25,12 +25,15 @@ duressTests = do
       newPhraseRecord [] "blue whale bay" `shouldReturnLeft` DENoClearPhrases
       newPhraseRecord (replicate 6 "green tea pot") "blue whale bay" `shouldReturnLeft` DETooManyClearPhrases
   describe "phrase check" $ do
-    it "finds a clear phrase woven into ordinary text and consumes it" $ do
+    it "finds a clear phrase woven into ordinary text, and it can be used again" $ do
       record <- phrases
       Right (PCClear, record') <- pure $ checkPhrase record "Hey! Fancy the orange kettle tonight?"
-      length (clearPhrases record') `shouldBe` 1
-      fst <$> checkPhrase record' "fancy the orange kettle tonight" `shouldBe` Right PCNotFound
+      length (clearPhrases record') `shouldBe` 2
+      fst <$> checkPhrase record' "fancy the orange kettle tonight" `shouldBe` Right PCClear
       fst <$> checkPhrase record' "SILVER  canoe, later?" `shouldBe` Right PCClear
+    it "matches a phrase whatever the keyboard's Unicode form" $ do
+      Right record <- newPhraseRecord ["caf\233 au lait"] "blue whale bay"
+      fst <$> checkPhrase record "cafe\769 au lait?" `shouldBe` Right PCClear
     it "finds the duress phrase, and it wins over a clear phrase" $ do
       record <- phrases
       fst <$> checkPhrase record "running late, blue whale bay" `shouldBe` Right PCDuress
@@ -55,6 +58,10 @@ duressTests = do
       decoyFor "blue whale bay, how are you"
       decoyFor "silver canoes"
       decoyFor ""
+    it "refuses a contact key that gives a known shared secret" $ do
+      keys <- newVaultKeys
+      r <- wrapVaultKeys (B.replicate 32 0) keys
+      r `shouldBe` Left DEBadPublicKey
     it "does not unlock with another peer's key" $ do
       (_, record, _, wrapped) <- lockedChat
       other <- newDuressKeyPair
@@ -104,12 +111,12 @@ duressTests = do
       openVault (decoyKey keys) vaults `shouldBe` Just "decoy"
       other <- newVaultKeys
       openVault (realKey other) vaults `shouldBe` Nothing
-    it "re-seals only the vault the session key opens, and both vaults keep one length" $ do
+    it "re-seals only the vault the session key opens, and both vaults keep one fixed size" $ do
       keys <- newVaultKeys
       Right vaults <- sealVaults keys "real" "decoy"
       Right vaults'@SealedVaults {vaultA, vaultB} <- resealVault (realKey keys) (B.replicate 10000 65) vaults
       B.length vaultA `shouldBe` B.length vaultB
-      B.length vaultA > B.length (vaultA' vaults) `shouldBe` True
+      B.length vaultA `shouldBe` B.length (vaultA' vaults)
       openVault (realKey keys) vaults' `shouldBe` Just (B.replicate 10000 65)
       openVault (decoyKey keys) vaults' `shouldBe` Just "decoy"
       Right vaults'' <- resealVault (decoyKey keys) "decoy, later" vaults'
@@ -118,6 +125,12 @@ duressTests = do
       other <- newVaultKeys
       Left e <- resealVault (realKey other) "x" vaults''
       e `shouldBe` DEVaultKeyMismatch
+    it "refuses content larger than a vault" $ do
+      keys <- newVaultKeys
+      r <- sealVaults keys (B.replicate (maxVaultContent + 1) 65) "decoy"
+      r `shouldBe` Left DEVaultFull
+      Right vaults <- sealVaults keys (B.replicate maxVaultContent 65) "decoy"
+      openVault (realKey keys) vaults `shouldBe` Just (B.replicate maxVaultContent 65)
     it "opens the vault matching the key the peer returned" $ do
       (kp, record, keys, wrapped) <- lockedChat
       Right vaults <- sealVaults keys "real" "decoy"

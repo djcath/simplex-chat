@@ -258,6 +258,8 @@ startChatController mainApp enableSndFiles serviceRequests = do
   runExceptT (syncConnections' users) >>= \case
     Left e -> liftIO $ putStrLn $ "Error synchronizing connections: " <> show e
     Right _ -> pure ()
+  -- a chat left unlocked by a crash or a forced stop is locked before the apps read it
+  when mainApp $ void $ runExceptT lockAllDuressChats
   restoreCalls
   s <- asks agentAsync
   readTVarIO s >>= maybe (start s users) (pure . fst)
@@ -2200,7 +2202,7 @@ processChatCommand cxt nm = \case
   APIGetDuressAlerts userId -> withUserId userId $ \user ->
     CRDuressAlerts user <$> withFastStore' (\db -> getDuressAlertContactIds db user)
   APILockAllDuressChats userId -> withUserId userId $ \user -> do
-    lockAllDuressChats user
+    lockAllDuressChats
     ok user
   SetShowMessages cName ntfOn -> updateChatSettings cName (\cs -> cs {enableNtfs = ntfOn})
   SetSendReceipts cName rcptsOn_ -> updateChatSettings cName (\cs -> cs {sendRcpts = rcptsOn_})

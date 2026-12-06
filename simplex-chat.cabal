@@ -416,6 +416,7 @@ library
     , stm ==2.5.*
     , terminal ==0.2.*
     , time ==1.12.*
+    , unicode-transforms ==0.4.*
     , tls >=1.9.0 && <1.10
     , unliftio ==0.2.*
     , unliftio-core ==0.2.*
