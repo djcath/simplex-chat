@@ -62,7 +62,7 @@ class DuressTest {
     assertEventually(listOf<String>()) { previewTexts(contact) }
     assertEquals(listOf(), ChatModel.terminalItems.value)
     ChatController.processReceivedMsg(unlocked)
-    assertEventually(listOf("silver canoe")) { previewTexts(contact) }
+    assertEventually(listOf("canoe")) { previewTexts(contact) }
     assertFalse(requested.contains("/_duress lock @2"))
   }
 

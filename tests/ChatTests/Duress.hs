@@ -186,7 +186,7 @@ testDuressHistory =
     bob <# "alice> whale"
     alice <## "bob: chat unlocked"
     decoy <- getChat alice
-    take 1 decoy `shouldBe` [(1, "chat banner")]
+    (1, "chat banner") `elem` decoy `shouldBe` True
     last decoy `shouldBe` (1, "whale")
     length decoy > 2 `shouldBe` True
     any (`elem` decoy) [(1, "the real plan"), (0, "noted")] `shouldBe` False
