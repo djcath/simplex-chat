@@ -1585,7 +1585,7 @@ jobs:
 
   android-emu:
     needs: maybe-release
-    if: (github.repository == 'simplex-chat/simplex-chat' || vars.APP_WORKFLOWS == 'on') && needs.maybe-release.outputs.android == 'true'
+    if: needs.maybe-release.outputs.android == 'true'
     permissions:
       contents: read
       actions: read
