@@ -32,6 +32,12 @@ struct ChatPreviewView: View {
             HStack(spacing: 8) {
                 ZStack(alignment: .bottomTrailing) {
                     ChatInfoImage(chat: chat, size: dynamicSize(userFont).profileImageSize)
+                    if case let .direct(contact) = chat.chatInfo, chatModel.duressAlertContactIds.contains(contact.contactId) {
+                        // the contact unlocked under duress: a faint ring, which only the user knows to look for
+                        Circle()
+                            .stroke(theme.colors.secondary.opacity(0.45), lineWidth: 1)
+                            .frame(width: dynamicSize(userFont).profileImageSize, height: dynamicSize(userFont).profileImageSize)
+                    }
                     chatPreviewImageOverlayIcon()
                         .padding([.bottom, .trailing], 1)
                 }

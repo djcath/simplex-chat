@@ -53,9 +53,9 @@
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
 | Shared/ContentView.swift | PC1, PC2, PC3 | High | Root navigation — affects all chat access |
-| Shared/SimpleXApp.swift | PC1 through PC31 | High | App entry point — initialization affects everything |
+| Shared/SimpleXApp.swift | PC1 through PC31, PC36 | High | App entry point — initialization affects everything |
 | Shared/AppDelegate.swift | PC18 | Medium | Push notification registration |
-| Shared/Views/ChatList/ChatListView.swift | PC1, PC28 | High | Main screen rendering and filtering |
+| Shared/Views/ChatList/ChatListView.swift | PC1, PC28, PC36 | High | Main screen rendering and filtering |
 | Shared/Views/ChatList/ChatListNavLink.swift | PC1, PC28, PC34, PC35 | High | Chat list rows: navigation, swipe actions, "More" |
 | Shared/Views/ChatList/TagListView.swift | PC28, PC35 | Low | List sheet with the Favorites row |
 | Shared/Views/Contacts/ContactListNavLink.swift | PC34, PC35 | Medium | Contact list rows; "Delete" and, in Archived contacts, "Block" |
@@ -63,7 +63,8 @@
 | Shared/Views/Chat/ChatView.swift | PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC11, PC31 | High | Core conversation UI — most messaging features, channel message rendering |
 | Shared/Views/Chat/ComposeMessage/ComposeView.swift | PC4, PC6, PC9, PC11, PC31 | High | Message composition — send path for all messages, channel sendAsGroup |
 | Shared/Views/Chat/ChatItem/ | PC2, PC3, PC5, PC7, PC8, PC9, PC10, PC11 | Medium | Individual message rendering components |
-| Shared/Views/Chat/ChatInfoView.swift | PC2, PC13, PC20, PC34 | Medium | Contact details and verification; contact deletion, archive and Delete and block dialogs |
+| Shared/Views/Chat/ChatInfoView.swift | PC2, PC13, PC20, PC34, PC36 | Medium | Contact details and verification; contact deletion, archive and Delete and block dialogs |
+| Shared/Views/Chat/DuressView.swift | PC36 | High | Duress code words: setup, state, alert actions, decoy view, locking on leaving a chat, inactivity and the panic gesture |
 | Shared/Views/Chat/Group/GroupChatInfoView.swift | PC3, PC14, PC15, PC16, PC30, PC31, PC34 | High | Group management hub, channel info adaptations; group deletion with "Keep conversation", business chat Delete and block |
 | Shared/Views/Chat/Group/ChannelMembersView.swift | PC31 | Medium | Channel owners/subscribers list |
 | Shared/Views/Chat/Group/ChannelRelaysView.swift | PC31 | Medium | Channel relay status list |
@@ -84,9 +85,9 @@
 | Shared/Views/LocalAuth/ | PC22 | Medium | App lock functionality |
 | Shared/Views/Database/ | PC23, PC26 | High | Database encryption and export |
 | Shared/Views/Migration/ | PC26 | High | Device migration — data portability |
-| Shared/Model/ChatModel.swift | PC1 through PC31 | High | Central state — all features depend on it |
-| Shared/Model/SimpleXAPI.swift | PC1 through PC31 | High | FFI bridge — all commands flow through here |
-| Shared/Model/AppAPITypes.swift | PC1 through PC31 | High | Command/response types — all API communication |
+| Shared/Model/ChatModel.swift | PC1 through PC31, PC36 | High | Central state — all features depend on it |
+| Shared/Model/SimpleXAPI.swift | PC1 through PC31, PC36 | High | FFI bridge — all commands flow through here |
+| Shared/Model/AppAPITypes.swift | PC1 through PC31, PC36 | High | Command/response types — all API communication |
 | Shared/Model/NtfManager.swift | PC18 | High | Notification delivery |
 | Shared/Model/BGManager.swift | PC18 | Medium | Background fetch scheduling |
 | Shared/Theme/ThemeManager.swift | PC24 | Medium | Theme resolution engine |

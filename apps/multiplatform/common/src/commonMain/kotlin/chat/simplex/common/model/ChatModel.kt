@@ -157,6 +157,8 @@ object ChatModel {
 
   // current chat
   val chatId = mutableStateOf<String?>(null)
+  // contacts of the active user whose last unlock used the duress phrase, a wrong phrase or none
+  val duressAlertContactIds = mutableStateOf<Set<Long>>(emptySet())
   val chatAgentConnId = mutableStateOf<String?>(null)
   val chatSubStatus = mutableStateOf<SubscriptionStatus?>(null)
   val openAroundItemId: MutableState<Long?> = mutableStateOf(null)

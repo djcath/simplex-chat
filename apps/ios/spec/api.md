@@ -292,6 +292,25 @@ The `ChatCommand` enum ([`AppAPITypes.swift` L15](../Shared/Model/AppAPITypes.sw
 
 ---
 
+### 2.18 Duress Code Words
+
+| Command | Parameters | Description | Source |
+|---------|-----------|-------------|--------|
+| `apiSetDuressPhrases` | `contactId, phrases` | Sends the user's clear and duress phrases to a verified contact as salted hashes; `obfuscated` masks them in the terminal log | [L165](../Shared/Model/AppAPITypes.swift#L165) |
+| `apiLockDuressChat` | `contactId` | Ends the chat's session: its items go into the open vault | [L166](../Shared/Model/AppAPITypes.swift#L166) |
+| `apiLockAllDuressChats` | `userId` | Locks every unlocked chat of the user | [L167](../Shared/Model/AppAPITypes.swift#L167) |
+| `apiRequestDuressCheck` | `contactId` | Asks the contact's device to lock their chat | [L168](../Shared/Model/AppAPITypes.swift#L168) |
+| `apiBurnDuressKey` | `contactId` | Deletes the user's duress key: the contact's vaults never open again | [L169](../Shared/Model/AppAPITypes.swift#L169) |
+| `apiClearDuressAlert` | `contactId` | Clears the alert and the contact's opened decoy | [L170](../Shared/Model/AppAPITypes.swift#L170) |
+| `apiAcceptDuressSetup` | `contactId` | Applies the contact's changed phrases | [L171](../Shared/Model/AppAPITypes.swift#L171) |
+| `apiGetDuressDecoy` | `contactId` | The contact's decoy as the user's side sees it, while they are under duress | [L172](../Shared/Model/AppAPITypes.swift#L172) |
+| `apiGetDuressInfo` | `contactId` | `DuressInfo` of the chat | [L173](../Shared/Model/AppAPITypes.swift#L173) |
+| `apiGetDuressAlerts` | `userId` | Contacts under duress, loaded in `getUserChatData` | [L174](../Shared/Model/AppAPITypes.swift#L174) |
+
+Responses in `ChatResponse2`: `contactDuressDecoy`, `contactDuressInfo`, `duressAlerts` ([L1103](../Shared/Model/AppAPITypes.swift#L1103)). Types `DuressPhrases`, `DuressDecoyLine`, `DuressInfo` ([L2804](../Shared/Model/AppAPITypes.swift#L2804)) mirror the core's `DuressPhrases`, `DecoyLine` and `DuressInfo`. API functions from [`apiSetDuressPhrases`](../Shared/Model/SimpleXAPI.swift#L1475); [`apiLockAllDuressChatsSync`](../Shared/Model/SimpleXAPI.swift#L1484) locks before the chat is suspended; [`reloadDirectChat`](../Shared/Model/SimpleXAPI.swift#L1541) loads a chat's preview, and the chat if it is open, after an unlock.
+
+---
+
 ## 3. Response Types
 
 Responses are split across three enums due to Swift enum size limitations:
@@ -382,6 +401,16 @@ Event processing entry point: [`processReceivedMsg`](../Shared/Model/SimpleXAPI.
 | `contactUpdated` | `user, toContact` | Contact profile updated | [L1080](../Shared/Model/AppAPITypes.swift#L1080) |
 | `receivedContactRequest` | `user, contactRequest, chat_` | Incoming contact request | [L1079](../Shared/Model/AppAPITypes.swift#L1079) |
 | `subscriptionStatus` | `subscriptionStatus, connections` | Connection subscription change | [L1082](../Shared/Model/AppAPITypes.swift#L1082) |
+
+### Duress Events
+
+| Event | Key Fields | Description | Source |
+|-------|-----------|-------------|--------|
+| `contactDuressSetup` | `user, contact` | The contact set code words | [L1277](../Shared/Model/AppAPITypes.swift#L1277) |
+| `contactDuressChanged` | `user, contact` | The contact set new code words: an alert asks to accept them in person | [L1278](../Shared/Model/AppAPITypes.swift#L1278) |
+| `contactDuressAlert` | `user, contact, decoyLines` | The contact unlocked with the duress phrase, a wrong phrase or none: added to `ChatModel.duressAlertContactIds` ([L3209](../Shared/Model/SimpleXAPI.swift#L3209)) | [L1279](../Shared/Model/AppAPITypes.swift#L1279) |
+| `duressChatUnlocked` | `user, contact` | The user's chat was unlocked: `reloadDirectChat` | [L1280](../Shared/Model/AppAPITypes.swift#L1280) |
+| `duressChatLocked` | `user, contact` | The user's chat was locked: `ChatModel.clearChat` | [L1281](../Shared/Model/AppAPITypes.swift#L1281) |
 
 ### Message Events
 

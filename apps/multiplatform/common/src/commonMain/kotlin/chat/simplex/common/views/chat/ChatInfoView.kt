@@ -191,6 +191,9 @@ fun ChatInfoView(
           }
         }
       },
+      duressClicked = {
+        ModalManager.end.showCustomModal { closeDuress -> DuressView(chatRh, contact, closeDuress) }
+      },
       close = close,
       onSearchClicked = onSearchClicked,
       deletingItems = deletingItems
@@ -529,6 +532,7 @@ fun ChatInfoLayout(
   syncContactConnection: () -> Unit,
   syncContactConnectionForce: () -> Unit,
   verifyClicked: () -> Unit,
+  duressClicked: () -> Unit,
   close: () -> Unit,
   onSearchClicked: () -> Unit,
   deletingItems: State<Boolean>
@@ -585,6 +589,9 @@ fun ChatInfoLayout(
       if (contact.ready && contact.active) {
         if (connectionCode != null) {
           VerifyCodeButton(contact.verified, verifyClicked)
+        }
+        if (contact.verified) {
+          DuressButton(duressClicked)
         }
         ContactPreferencesButton(openPreferences)
         SendReceiptsOption(currentUser, sendReceipts, setSendReceipts)
@@ -1211,6 +1218,16 @@ fun VerifyCodeButton(contactVerified: Boolean, onClick: () -> Unit, disabled: Bo
 }
 
 @Composable
+private fun DuressButton(onClick: () -> Unit) {
+  SettingsActionItem(
+    painterResource(MR.images.ic_shield),
+    stringResource(MR.strings.duress_code_words),
+    click = onClick,
+    iconColor = MaterialTheme.colors.secondary,
+  )
+}
+
+@Composable
 private fun ContactPreferencesButton(onClick: () -> Unit) {
   SettingsActionItem(
     painterResource(MR.images.ic_toggle_on),
@@ -1573,6 +1590,7 @@ private fun ChatInfoLayoutPreview(contact: Contact) {
     syncContactConnection = {},
     syncContactConnectionForce = {},
     verifyClicked = {},
+    duressClicked = {},
     close = {},
     onSearchClicked = {},
     deletingItems = remember { mutableStateOf(false) }

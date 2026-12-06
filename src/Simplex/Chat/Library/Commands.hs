@@ -85,6 +85,7 @@ import Simplex.Chat.ProfileGenerator (generateRandomProfile)
 import Simplex.Chat.Protocol
 import Simplex.Chat.Remote
 import Simplex.Chat.Remote.Types
+import Simplex.Chat.Library.Duress (acceptDuressSetup, answerDuressDecision, getDuressDecoy, getDuressInfo, lockAllDuressChats, lockDuressChat, sendDuressUnlockIfLocked, setDuressPhrases)
 import Simplex.Chat.Library.Internal
 import Simplex.Chat.Stats
 import Simplex.Chat.Store
@@ -94,6 +95,7 @@ import Simplex.Chat.Store.ContactRequest
 import Simplex.Chat.Store.Connections
 import Simplex.Chat.Store.Delivery
 import Simplex.Chat.Store.Direct
+import Simplex.Chat.Store.Duress (burnPeerDuress, clearPeerAlert, getDuressAlertContactIds)
 import Simplex.Chat.Store.Files
 import Simplex.Chat.Store.Groups
 import Simplex.Chat.Store.Messages
@@ -256,6 +258,8 @@ startChatController mainApp enableSndFiles serviceRequests = do
   runExceptT (syncConnections' users) >>= \case
     Left e -> liftIO $ putStrLn $ "Error synchronizing connections: " <> show e
     Right _ -> pure ()
+  -- a chat left unlocked by a crash or a forced stop is locked before the apps read it
+  when mainApp $ void $ runExceptT lockAllDuressChats
   restoreCalls
   s <- asks agentAsync
   readTVarIO s >>= maybe (start s users) (pure . fst)
@@ -666,6 +670,9 @@ processChatCommand cxt nm = \case
     setFolder tempDirectory $ appTempFolder cfg
     setFolder assetsDirectory $ appAssetsFolder cfg
     mapM_ (setFolder remoteHostsFolder) $ appRemoteHostsFolder cfg
+    -- the apps set file paths before they read chats: a chat left unlocked by a crash, a forced stop
+    -- or a late answer is locked first
+    lockAllDuressChats
     ok_
     where
       setFolder sel f = do
@@ -2165,6 +2172,45 @@ processChatCommand cxt nm = \case
         withFastStore' $ \db -> setAuthErrCounter db user conn 0
         ok user
       _ -> throwChatError CEGroupMemberNotActive
+  APISetDuressPhrases contactId DuressPhrases {clearWords, duressWords} -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    setDuressPhrases user ct clearWords duressWords
+    ok user
+  APILockDuressChat contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    lockDuressChat user ct
+    ok user
+  APIRequestDuressCheck contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    void $ sendDirectContactMessage user ct XDuressCheck
+    ok user
+  APIBurnDuressKey contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    withFastStore' $ \db -> burnPeerDuress db user ct
+    ok user
+  APIClearDuressAlert contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    withFastStore' $ \db -> clearPeerAlert db user ct
+    ok user
+  APIAcceptDuressSetup contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    acceptDuressSetup user ct
+    ok user
+  APIAnswerDuressUnlock contactId realHistory -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    answerDuressDecision user ct realHistory
+    ok user
+  APIGetDuressDecoy contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    CRContactDuressDecoy user ct <$> getDuressDecoy user ct
+  APIGetDuressInfo contactId -> withUser $ \user -> do
+    ct <- withFastStore $ \db -> getContact db cxt user contactId
+    CRContactDuressInfo user ct <$> getDuressInfo user ct
+  APIGetDuressAlerts userId -> withUserId userId $ \user ->
+    CRDuressAlerts user <$> withFastStore' (\db -> getDuressAlertContactIds db user)
+  APILockAllDuressChats userId -> withUserId userId $ \user -> do
+    lockAllDuressChats
+    ok user
   SetShowMessages cName ntfOn -> updateChatSettings cName (\cs -> cs {enableNtfs = ntfOn})
   SetSendReceipts cName rcptsOn_ -> updateChatSettings cName (\cs -> cs {sendRcpts = rcptsOn_})
   SetShowMemberMessages gName mName showMessages -> withUser $ \user -> do
@@ -5066,6 +5112,7 @@ processChatCommand cxt nm = \case
       ct <- withFastStore $ \db -> getContact db cxt user contactId
       assertDirectAllowed user MDSnd ct XMsgNew_
       assertVoiceAllowed ct
+      sendDuressUnlockIfLocked user ct
       processComposedMessages ct
       where
         assertVoiceAllowed :: Contact -> CM ()
@@ -7093,6 +7140,17 @@ chatCommandP =
       "/_verify code #" *> (APIVerifyGroupMember <$> A.decimal <* A.space <*> A.decimal <*> optional (A.space *> verifyCodeP)),
       "/_enable @" *> (APIEnableContact <$> A.decimal),
       "/_enable #" *> (APIEnableGroupMember <$> A.decimal <* A.space <*> A.decimal),
+      "/_duress set @" *> (APISetDuressPhrases <$> A.decimal <* A.space <*> jsonP),
+      "/_duress lock @" *> (APILockDuressChat <$> A.decimal),
+      "/_duress check @" *> (APIRequestDuressCheck <$> A.decimal),
+      "/_duress burn @" *> (APIBurnDuressKey <$> A.decimal),
+      "/_duress clear @" *> (APIClearDuressAlert <$> A.decimal),
+      "/_duress accept @" *> (APIAcceptDuressSetup <$> A.decimal),
+      "/_duress answer @" *> (APIAnswerDuressUnlock <$> A.decimal <* A.space <*> ("real" $> True <|> "fake" $> False)),
+      "/_duress decoy @" *> (APIGetDuressDecoy <$> A.decimal),
+      "/_duress info @" *> (APIGetDuressInfo <$> A.decimal),
+      "/_duress alerts " *> (APIGetDuressAlerts <$> A.decimal),
+      "/_duress lock all " *> (APILockAllDuressChats <$> A.decimal),
       "/code " *> char_ '@' *> (GetContactCode <$> displayNameP),
       "/code #" *> (GetGroupMemberCode <$> displayNameP <* A.space <* char_ '@' <*> displayNameP),
       "/verify " *> char_ '@' *> (VerifyContact <$> displayNameP <*> optional (A.space *> verifyCodeP)),

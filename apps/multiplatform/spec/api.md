@@ -15,6 +15,7 @@
    - 2.9 [Chat Tags](#29-chat-tags)
    - 2.10 [Server Operators](#210-server-operators)
    - 2.11 [Archive](#211-archive)
+   - 2.12 [Duress Code Words](#212-duress-code-words)
 3. [Response Types](#3-response-types)
 4. [Event Types](#4-event-types)
 5. [Error Types](#5-error-types)
@@ -291,6 +292,25 @@ class ArchiveConfig(
 
 ---
 
+### 2.12 Duress Code Words
+
+| Command | Parameters | Description | Line |
+|---------|-----------|-------------|------|
+| `apiSetDuressPhrases` | `contactId`, `phrases: DuressPhrases` | Sends the user's clear and duress phrases to a verified contact as salted hashes; the core keeps no copy; `CC.obfuscated` masks them in the terminal log | [L1674](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1674) |
+| `apiLockDuressChat` | `contactId` | Ends the chat's session: its items go into the open vault | [L1676](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1676) |
+| `apiLockAllDuressChats` | _(current user)_ | Locks every unlocked chat; no alert on failure, only a log line | [L1678](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1678) |
+| `apiRequestDuressCheck` | `contactId` | Asks the contact's device to lock their chat | [L1684](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1684) |
+| `apiBurnDuressKey` | `contactId` | Deletes the user's duress key: the contact's vaults never open again | [L1686](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1686) |
+| `apiClearDuressAlert` | `contactId` | Clears the alert and the contact's opened decoy | [L1688](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1688) |
+| `apiAcceptDuressSetup` | `contactId` | Applies the contact's changed phrases | [L1690](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1690) |
+| `apiGetDuressDecoy` | `contactId` | The contact's decoy as the user's side sees it, while they are under duress | [L1692](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1692) |
+| `apiGetDuressInfo` | `contactId` | `DuressInfo` of the chat | [L1699](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1699) |
+| `apiGetDuressAlerts` | _(current user)_ | Contact IDs under duress, loaded in `getUserChatData` | [L1706](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1706) |
+
+`DuressPhrases`, `DuressDecoyLine` and `DuressInfo` ([SimpleXAPI.kt#L9430](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L9430)) mirror the core's `DuressPhrases` (Controller.hs), `DecoyLine` (Duress/Decoy.hs) and `DuressInfo` (Controller.hs).
+
+---
+
 <a id="API"></a>
 
 ## 3. Response Types
@@ -362,6 +382,10 @@ Events handled in `processReceivedMsg` include:
 | `ContactPQEnabled` | Post-quantum encryption status changed |
 | `RemoteHostStopped` / `RemoteCtrlStopped` | Remote access session ended |
 | `SubscriptionStatusEvt` | Connection subscription status changed |
+| `ContactDuressAlert` | The contact unlocked with the duress phrase, a wrong phrase or none: their ID is added to `ChatModel.duressAlertContactIds` |
+| `ContactDuressChanged` | The contact set new phrases: an alert asks the user to accept them in person |
+| `DuressChatLocked` | The user's chat was locked: its preview and loaded items are cleared |
+| `DuressChatUnlocked` | The user's chat was unlocked: `reloadDirectChat` ({L(3053)}) loads the preview and the open chat again |
 
 Each event triggers updates to `ChatModel` (reactive Compose state) and optionally fires platform notifications via `ntfManager`.
 

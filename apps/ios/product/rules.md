@@ -160,3 +160,10 @@
 **Rule:** "Delete and block" MUST be offered only for a ready, active contact connected via the user's address whose app supports `LINK_NOTICE_VERSION`, and for the customer of a business chat whose active owner is the user, when the customer passes `GroupMember.canBanAndRemove`: a current or pending member with a role below moderator whose app supports that version.
 **Enforced by:** `ChatTypes.swift` (`Contact.canDeleteAndBan`, `GroupInfo.canDeleteAndBanCustomer`); `Commands.hs` (`APIDeleteChat` refuses a notice for a contact that is not ready, not active or on an earlier version; `APIRemoveMembers` refuses it for moderators and above, relays, earlier versions and members not in the group).
 **Spec:** [spec/client/chat-view.md](../spec/client/chat-view.md) | [spec/client/chat-list.md](../spec/client/chat-list.md)
+
+## Duress Code Words
+
+### RULE-26: The owner's device never learns the outcome
+**Rule:** The app MUST behave the same whether the user's unlock phrase was clear, duress, wrong or missing: it shows the history the returned key opens. Only the contact's app shows an alert. A contact's changed phrases MUST NOT apply until the user accepts them, and the phrases MUST NOT appear in the terminal log.
+**Enforced by:** `Library/Duress.hs` (`answerDuressUnlock` decides on the contact's device; changed phrases wait in `peer_setup_pending` until `APIAcceptDuressSetup`); `SimpleXAPI.swift` (`processReceivedMsg`: `duressChatUnlocked` is the same for every outcome); `AppAPITypes.swift` (`ChatCommand.obfuscated` masks `apiSetDuressPhrases`).
+**Spec:** [spec/client/chat-view.md](../spec/client/chat-view.md#duress-code-words)

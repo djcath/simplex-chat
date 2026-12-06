@@ -148,6 +148,7 @@ ChatTagsModel (singleton -- filter state)
 | Property | Type | Description | Line |
 |----------|------|-------------|------|
 | `userAddress` | `UserContactLink?` | User's SimpleX address | [L391](../Shared/Model/ChatModel.swift#L391) |
+| `duressAlertContactIds` | `Set<Int64>` | Contacts of the active user under duress: set by `contactDuressAlert` and `apiGetDuressAlerts`, cleared by Clear warning | [L450](../Shared/Model/ChatModel.swift#L450) |
 | `chatItemTTL` | `ChatItemTTL` | Global message TTL | [L392](../Shared/Model/ChatModel.swift#L392) |
 | `appOpenUrl` | `URL?` | URL opened while app active | [L393](../Shared/Model/ChatModel.swift#L393) |
 | `appOpenUrlLater` | `URL?` | URL opened while app inactive | [L394](../Shared/Model/ChatModel.swift#L394) |

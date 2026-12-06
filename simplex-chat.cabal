@@ -50,9 +50,12 @@ library
       Simplex.Chat.ChainAddress
       Simplex.Chat.Controller
       Simplex.Chat.Delivery
+      Simplex.Chat.Duress
+      Simplex.Chat.Duress.Decoy
       Simplex.Chat.Files
       Simplex.Chat.Image
       Simplex.Chat.Library.Commands
+      Simplex.Chat.Library.Duress
       Simplex.Chat.Library.Internal
       Simplex.Chat.Library.Subscriber
       Simplex.Chat.Markdown
@@ -89,6 +92,7 @@ library
       Simplex.Chat.Store.ContactRequest
       Simplex.Chat.Store.Delivery
       Simplex.Chat.Store.Direct
+      Simplex.Chat.Store.Duress
       Simplex.Chat.Store.Files
       Simplex.Chat.Store.Groups
       Simplex.Chat.Store.Messages
@@ -180,6 +184,7 @@ library
           Simplex.Chat.Store.Postgres.Migrations.M20261021_badge_subscriptions
           Simplex.Chat.Store.Postgres.Migrations.M20261107_link_notices
           Simplex.Chat.Store.Postgres.Migrations.M20261113_item_priority
+          Simplex.Chat.Store.Postgres.Migrations.M20261205_contact_duress
   else
       exposed-modules:
           Simplex.Chat.Archive
@@ -366,6 +371,7 @@ library
           Simplex.Chat.Store.SQLite.Migrations.M20261021_badge_subscriptions
           Simplex.Chat.Store.SQLite.Migrations.M20261107_link_notices
           Simplex.Chat.Store.SQLite.Migrations.M20261113_item_priority
+          Simplex.Chat.Store.SQLite.Migrations.M20261205_contact_duress
   other-modules:
       Paths_simplex_chat
   hs-source-dirs:
@@ -410,6 +416,7 @@ library
     , stm ==2.5.*
     , terminal ==0.2.*
     , time ==1.12.*
+    , unicode-transforms ==0.4.*
     , tls >=1.9.0 && <1.10
     , unliftio ==0.2.*
     , unliftio-core ==0.2.*
@@ -759,6 +766,7 @@ test-suite simplex-chat-test
       ChatTests.ChatList
       ChatTests.ChatRelays
       ChatTests.Direct
+      ChatTests.Duress
       ChatTests.DBUtils
       ChatTests.Files
       ChatTests.Forward
@@ -767,6 +775,7 @@ test-suite simplex-chat-test
       ChatTests.Names
       ChatTests.Profiles
       ChatTests.Utils
+      DuressTests
       ImageTests
       JSONFixtures
       JSONTests

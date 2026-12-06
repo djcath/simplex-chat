@@ -408,6 +408,10 @@ fun ChatPreviewView(
     Row {
       Box(contentAlignment = Alignment.BottomEnd) {
         ChatInfoImage(cInfo, size = 60.dp * fontSizeSqrtMultiplier, modifier = Modifier.centeredIn(72.dp * fontSizeSqrtMultiplier))
+        if (cInfo is ChatInfo.Direct && cInfo.contact.contactId in chatModel.duressAlertContactIds.value) {
+          // the contact unlocked under duress: a faint ring, which only the user knows to look for
+          Box(Modifier.matchParentSize().padding(6.dp * fontSizeSqrtMultiplier).border(1.dp, MaterialTheme.colors.secondary.copy(alpha = 0.45f), CircleShape))
+        }
         Box(Modifier.padding(end = 6.sp.toDp(), bottom = 6.sp.toDp())) {
           chatPreviewImageOverlayIcon()
         }
