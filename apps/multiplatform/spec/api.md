@@ -296,7 +296,7 @@ class ArchiveConfig(
 
 | Command | Parameters | Description | Line |
 |---------|-----------|-------------|------|
-| `apiSetDuressPhrases` | `contactId`, `phrases: DuressPhrases` | Sends the user's clear and duress phrases to a verified contact as salted hashes; the core keeps no copy | [L1674](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1674) |
+| `apiSetDuressPhrases` | `contactId`, `phrases: DuressPhrases` | Sends the user's clear and duress phrases to a verified contact as salted hashes; the core keeps no copy; `CC.obfuscated` masks them in the terminal log | [L1674](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1674) |
 | `apiLockDuressChat` | `contactId` | Ends the chat's session: its items go into the open vault | [L1676](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1676) |
 | `apiLockAllDuressChats` | _(current user)_ | Locks every unlocked chat; no alert on failure, only a log line | [L1678](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1678) |
 | `apiRequestDuressCheck` | `contactId` | Asks the contact's device to lock their chat | [L1684](../common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt#L1684) |

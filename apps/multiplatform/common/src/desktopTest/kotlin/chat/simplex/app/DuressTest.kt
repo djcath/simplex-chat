@@ -94,6 +94,15 @@ class DuressTest {
   }
 
   @Test
+  fun terminalLogHidesThePhrases() {
+    val cmd = CC.APISetDuressPhrases(2, DuressPhrases(listOf("orange kettle", "silver canoe"), "blue whale bay"))
+    assertTrue(cmd.cmdString.contains("silver canoe"))
+    val logged = cmd.obfuscated.cmdString
+    listOf("orange", "kettle", "silver", "canoe", "blue", "whale", "bay").forEach { assertFalse(logged.contains(it), it) }
+    assertEquals(3, Regex("\\*\\*\\*").findAll(logged).count())
+  }
+
+  @Test
   fun idleLockWaitsForTheWholeTimeoutAndNeverIsOff() {
     assertFalse(duressIdleExpired(now = 899_999, lastActivity = 0, timeoutSec = 900))
     assertTrue(duressIdleExpired(now = 900_000, lastActivity = 0, timeoutSec = 900))
