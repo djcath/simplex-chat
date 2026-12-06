@@ -345,7 +345,7 @@ openAdditions (VaultKey k) blob =
    in either (const Nothing) (>>= unpad) $ aeadOpen k nonce additionsAD ct
 
 additionsSize :: Int
-additionsSize = 16384
+additionsSize = 8192
 
 maxAdditionsContent :: Int
 maxAdditionsContent = additionsSize - 4

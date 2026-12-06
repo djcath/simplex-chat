@@ -711,6 +711,12 @@ CREATE TABLE test_chat_schema.contact_duress (
     session_key bytea,
     unlock_sent smallint DEFAULT 0 NOT NULL,
     unlock_sent_at timestamp with time zone,
+    peer_decision_pending smallint DEFAULT 0 NOT NULL,
+    peer_decoy_end timestamp with time zone,
+    mirror_active smallint DEFAULT 0 NOT NULL,
+    mirror_key bytea,
+    mirror_vault bytea,
+    real_local bytea,
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL
 );

@@ -13,6 +13,7 @@ import qualified Data.Text as T
 import Data.Time.Clock (NominalDiffTime, UTCTime, addUTCTime, diffUTCTime, getCurrentTime)
 import Simplex.Chat.Duress
 import Simplex.Chat.Duress.Decoy
+import Simplex.Chat.Protocol (maxEncodedMsgLength)
 import Test.Hspec
 
 duressTests :: Spec
@@ -89,6 +90,11 @@ duressTests = do
       openAdditions (realKey keys) empty `shouldBe` Just ""
       openAdditions (decoyKey keys) some `shouldBe` Just "made-up lines"
       openAdditions (realKey keys) some `shouldBe` Nothing
+    it "fit the duress key message with room to spare" $ do
+      keys <- newVaultKeys
+      Right sealed <- sealAdditions (decoyKey keys) (B.replicate maxAdditionsContent 1)
+      let base64Length n = 4 * ((n + 2) `div` 3)
+      base64Length (B.length sealed) + 2000 < maxEncodedMsgLength `shouldBe` True
   describe "decoy history" $ do
     it "is the same for a seed, and different for another seed" $ do
       now <- getCurrentTime
