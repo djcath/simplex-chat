@@ -316,11 +316,24 @@ vaultContent vaultFile = LB.toStrict . J.encode . fitVault . map (\i@VaultItem {
 deleteChatItems :: DB.Connection -> User -> Contact -> IO ()
 deleteChatItems db user ct = deleteContactCIs db user ct >> deleteUntaggedItems db user ct
 
+-- | As deleteChatItems, keeping the message being received, whose item is created after the switch.
+deleteShownItems :: DB.Connection -> User -> Contact -> Maybe Int64 -> IO ()
+deleteShownItems db user@User {userId} ct@Contact {contactId} = \case
+  Nothing -> deleteChatItems db user ct
+  Just msgId -> do
+    DB.execute
+      db
+      "DELETE FROM messages WHERE message_id != ? AND connection_id IN (SELECT connection_id FROM connections WHERE user_id = ? AND contact_id = ?)"
+      (msgId, userId, contactId)
+    DB.execute db "DELETE FROM chat_item_reactions WHERE contact_id = ?" (Only contactId)
+    DB.execute db "DELETE FROM chat_items WHERE user_id = ? AND contact_id = ? AND item_content_tag != 'chatBanner'" (userId, contactId)
+    deleteUntaggedItems db user ct
+
 -- | The contact unlocked under duress: this user's chat shows the made-up history, with its new lines,
 -- until the contact unlocks with a code word. This user's own items are kept in real_local while it is
 -- shown; while this user's own chat is locked, nothing is shown, and the made-up history waits in mirror_vault.
-showMirror :: DB.Connection -> User -> Contact -> [VaultItem] -> IO (Either DuressError ())
-showMirror db user ct newItems =
+showMirror :: DB.Connection -> User -> Contact -> Maybe Int64 -> [VaultItem] -> IO (Either DuressError ())
+showMirror db user ct keepMsgId newItems =
   getContactDuress db user ct >>= \case
     Nothing -> pure $ Right ()
     Just ContactDuress {ownVaults, sessionKey, mirrorActive, mirrorKey, mirrorVault, realLocal} -> do
@@ -333,21 +346,21 @@ showMirror db user ct newItems =
         | shown -> do
             real <- getVaultItems db user ct
             sealItems mKey real >>= mapM (\rl -> do
-              deleteChatItems db user ct
+              deleteShownItems db user ct keepMsgId
               mapM_ (restoreVaultItem db user ct) (prior <> newItems)
               setMirror db user ct True mKey Nothing (Just rl))
         | otherwise -> sealItems mKey (prior <> newItems) >>= mapM (\mv -> setMirror db user ct True mKey (Just mv) Nothing)
 
 -- | The contact unlocked with a code word: this user's own items come back, and the made-up history,
 -- with the messages of the duress session, waits in mirror_vault for the next time.
-hideMirror :: DB.Connection -> User -> Contact -> IO (Either DuressError ())
-hideMirror db user ct =
+hideMirror :: DB.Connection -> User -> Contact -> Maybe Int64 -> IO (Either DuressError ())
+hideMirror db user ct keepMsgId =
   getContactDuress db user ct >>= \case
     Just ContactDuress {ownVaults, sessionKey, mirrorActive = True, mirrorKey = Just mKey, mirrorVault, realLocal}
       | isNothing ownVaults || isJust sessionKey -> do
           shown <- getVaultItems db user ct
           sealItems mKey shown >>= mapM (\mv -> do
-            deleteChatItems db user ct
+            deleteShownItems db user ct keepMsgId
             mapM_ (restoreVaultItem db user ct) (fromMaybe [] $ openItems mKey =<< realLocal)
             setMirror db user ct False mKey (Just mv) Nothing)
       | otherwise -> Right <$> setMirror db user ct False mKey mirrorVault Nothing

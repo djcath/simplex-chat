@@ -51,6 +51,7 @@ import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Duress.Decoy (DecoyLine, decoySeedLen, generateDecoy, mirrorDecoy)
 import Simplex.Chat.Controller
 import Simplex.Chat.Library.Internal (chatStoreCxt, sendDirectContactMessage)
+import Simplex.Chat.Messages (RcvMessage (..))
 import Simplex.Chat.Protocol
 import Simplex.Chat.Store.Direct (getContact)
 import Simplex.Chat.Store.Duress
@@ -187,8 +188,8 @@ receiveDuressUnlock user ct (B64UrlByteString w) =
 -- checked: a clear code word answers with the real key, the duress word with the decoy key and an
 -- alert. With neither, this user is asked once (CEvtContactDuressNoWord) to answer it, and a later
 -- message with a code word answers it too. Returns the message to store, with a clear word masked.
-answerDuressUnlock :: User -> Contact -> MsgContainer -> CM MsgContainer
-answerDuressUnlock user ct mc@MsgContainer {content} =
+answerDuressUnlock :: User -> Contact -> RcvMessage -> MsgContainer -> CM MsgContainer
+answerDuressUnlock user ct RcvMessage {msgId} mc@MsgContainer {content} =
   withStore' (\db -> getContactDuress db user ct) >>= \case
     Just d@ContactDuress {ownKeys = Just kp, peerSetup = Just setup, peerPendingUnlock = Just wrapped, peerDecisionPending} ->
       case D.answerUnlock kp (duressPhraseRecord setup) wrapped (msgContentText content) of
@@ -197,9 +198,9 @@ answerDuressUnlock user ct mc@MsgContainer {content} =
           pure mc
         Right D.UnlockAnswer {phraseCheck, clearWords} -> case phraseCheck of
           D.PCClear -> do
-            answerContactUnlock user ct d True
+            answerContactUnlock user ct (Just msgId) d True
             pure $ maybe mc (\ws -> (mc :: MsgContainer) {content = maskContent ws content}) clearWords
-          D.PCDuress -> answerContactUnlock user ct d False $> mc
+          D.PCDuress -> answerContactUnlock user ct (Just msgId) d False $> mc
           D.PCNotFound -> do
             unless peerDecisionPending $ do
               withStore' $ \db -> setPeerDecisionPending db user ct True
@@ -222,14 +223,14 @@ answerDuressUnlock user ct mc@MsgContainer {content} =
 answerDuressDecision :: User -> Contact -> Bool -> CM ()
 answerDuressDecision user ct real =
   withStore' (\db -> getContactDuress db user ct) >>= \case
-    Just d@ContactDuress {peerPendingUnlock = Just _} -> answerContactUnlock user ct d real
+    Just d@ContactDuress {peerPendingUnlock = Just _} -> answerContactUnlock user ct Nothing d real
     _ -> throwCmdError "no unlock to answer"
 
 -- | Sends the chosen key with new made-up lines sealed under it: none for the real key, so both answers
 -- look the same. The made-up history also replaces this user's own chat until the contact unlocks with
 -- a code word.
-answerContactUnlock :: User -> Contact -> ContactDuress -> Bool -> CM ()
-answerContactUnlock user ct d real = case d of
+answerContactUnlock :: User -> Contact -> Maybe Int64 -> ContactDuress -> Bool -> CM ()
+answerContactUnlock user ct keepMsgId d real = case d of
   ContactDuress {ownKeys = Just kp, peerSetup = Just setup, peerPendingUnlock = Just wrapped, peerDecoy, peerDecoyEnd, mirrorActive} -> do
     vKey <- either (throwCmdError . show) pure $ D.chooseKey kp wrapped real
     ls <- if real then pure [] else newDecoyLines user ct peerDecoyEnd
@@ -238,7 +239,7 @@ answerContactUnlock user ct d real = case d of
     withStore' $ \db -> setPeerUnlockAnswered db user ct setup (not real)
     if real
       then do
-        withStore' (\db -> hideMirror db user ct) >>= duressE
+        withStore' (\db -> hideMirror db user ct keepMsgId) >>= duressE
         when mirrorActive $ toView $ CEvtContactDuressRestored user ct
       else do
         now <- liftIO getCurrentTime
@@ -247,7 +248,7 @@ answerContactUnlock user ct d real = case d of
         let copy = if mirrorActive then [] else maybe [] (openPeerDecoy vKey) peerDecoy
             shown = mirrorDecoy (copy <> ls)
         items <- liftIO $ decoyItems shown
-        withStore' (\db -> showMirror db user ct items) >>= duressE
+        withStore' (\db -> showMirror db user ct keepMsgId items) >>= duressE
         withStore' $ \db -> setPeerDecoyOpen db user ct shown
         toView $ CEvtContactDuressAlert user ct shown
   _ -> pure ()
