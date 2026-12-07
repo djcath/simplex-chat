@@ -52,6 +52,7 @@ import Data.Typeable (Typeable)
 import Data.Word (Word16, Word32)
 import Simplex.Chat.Badges (BadgeProof, LocalBadge)
 import Simplex.Chat.Call
+import qualified Simplex.Chat.Duress as D
 import Simplex.Chat.Options.DB (FromField (..), ToField (..))
 import Simplex.Chat.Types
 import Simplex.Chat.Types.Preferences
@@ -530,6 +531,11 @@ data ChatMsgEvent (e :: MsgEncoding) where
   XInfoProbe :: Probe -> ChatMsgEvent 'Json
   XInfoProbeCheck :: ProbeHash -> ChatMsgEvent 'Json
   XInfoProbeOk :: Probe -> ChatMsgEvent 'Json
+  XDuressSetup :: DuressSetup -> ChatMsgEvent 'Json
+  XDuressUnlock :: B64UrlByteString -> ChatMsgEvent 'Json
+  XDuressKey :: B64UrlByteString -> Maybe B64UrlByteString -> ChatMsgEvent 'Json
+  XDuressCheck :: ChatMsgEvent 'Json
+  XDuressDecoy :: B64UrlByteString -> ChatMsgEvent 'Json
   XCallInv :: CallId -> CallInvitation -> ChatMsgEvent 'Json
   XCallOffer :: CallId -> CallOffer -> ChatMsgEvent 'Json
   XCallAnswer :: CallId -> CallAnswer -> ChatMsgEvent 'Json
@@ -784,6 +790,38 @@ data ForwardLink = ForwardLink
   }
   deriving (Eq, Show)
 
+-- | One person's duress phrases, hashed on their device and sent once to the peer, who alone stores them.
+data DuressSetup = DuressSetup
+  { publicKey :: B64UrlByteString,
+    salt :: B64UrlByteString,
+    clearPhrases :: [DuressPhraseHash],
+    duressPhrase :: DuressPhraseHash
+  }
+  deriving (Eq, Show)
+
+data DuressPhraseHash = DuressPhraseHash
+  { wordCount :: Int,
+    phraseHash :: B64UrlByteString
+  }
+  deriving (Eq, Show)
+
+duressSetup :: ByteString -> D.PhraseRecord -> DuressSetup
+duressSetup pubKey D.PhraseRecord {phraseSalt, clearPhrases, duressPhrase} =
+  DuressSetup
+    { publicKey = B64UrlByteString pubKey,
+      salt = B64UrlByteString phraseSalt,
+      clearPhrases = map toWire clearPhrases,
+      duressPhrase = toWire duressPhrase
+    }
+  where
+    toWire D.PhraseHash {phraseWords, phraseHash} = DuressPhraseHash {wordCount = phraseWords, phraseHash = B64UrlByteString phraseHash}
+
+duressPhraseRecord :: DuressSetup -> D.PhraseRecord
+duressPhraseRecord DuressSetup {salt = B64UrlByteString phraseSalt, clearPhrases, duressPhrase} =
+  D.PhraseRecord {phraseSalt, clearPhrases = map fromWire clearPhrases, duressPhrase = fromWire duressPhrase}
+  where
+    fromWire DuressPhraseHash {wordCount, phraseHash = B64UrlByteString h} = D.PhraseHash {phraseWords = wordCount, phraseHash = h}
+
 mcSimple :: MsgContent -> MsgContainer
 mcSimple content =
   MsgContainer
@@ -992,6 +1030,10 @@ instance ToJSON MsgContent where
 
 $(JQ.deriveJSON defaultJSON ''ForwardLink)
 
+$(JQ.deriveJSON defaultJSON ''DuressPhraseHash)
+
+$(JQ.deriveJSON defaultJSON ''DuressSetup)
+
 $(JQ.deriveJSON defaultJSON ''MsgContainer)
 
 -- this limit reserves space for metadata in forwarded messages
@@ -1193,6 +1235,11 @@ data CMEventTag (e :: MsgEncoding) where
   XInfoProbe_ :: CMEventTag 'Json
   XInfoProbeCheck_ :: CMEventTag 'Json
   XInfoProbeOk_ :: CMEventTag 'Json
+  XDuressSetup_ :: CMEventTag 'Json
+  XDuressUnlock_ :: CMEventTag 'Json
+  XDuressKey_ :: CMEventTag 'Json
+  XDuressCheck_ :: CMEventTag 'Json
+  XDuressDecoy_ :: CMEventTag 'Json
   XCallInv_ :: CMEventTag 'Json
   XCallOffer_ :: CMEventTag 'Json
   XCallAnswer_ :: CMEventTag 'Json
@@ -1256,6 +1303,11 @@ instance MsgEncodingI e => StrEncoding (CMEventTag e) where
     XInfoProbe_ -> "x.info.probe"
     XInfoProbeCheck_ -> "x.info.probe.check"
     XInfoProbeOk_ -> "x.info.probe.ok"
+    XDuressSetup_ -> "x.duress.setup"
+    XDuressUnlock_ -> "x.duress.unlock"
+    XDuressKey_ -> "x.duress.key"
+    XDuressCheck_ -> "x.duress.check"
+    XDuressDecoy_ -> "x.duress.decoy"
     XCallInv_ -> "x.call.inv"
     XCallOffer_ -> "x.call.offer"
     XCallAnswer_ -> "x.call.answer"
@@ -1320,6 +1372,11 @@ instance StrEncoding ACMEventTag where
         "x.info.probe" -> XInfoProbe_
         "x.info.probe.check" -> XInfoProbeCheck_
         "x.info.probe.ok" -> XInfoProbeOk_
+        "x.duress.setup" -> XDuressSetup_
+        "x.duress.unlock" -> XDuressUnlock_
+        "x.duress.key" -> XDuressKey_
+        "x.duress.check" -> XDuressCheck_
+        "x.duress.decoy" -> XDuressDecoy_
         "x.call.inv" -> XCallInv_
         "x.call.offer" -> XCallOffer_
         "x.call.answer" -> XCallAnswer_
@@ -1380,6 +1437,11 @@ toCMEventTag msg = case msg of
   XInfoProbe _ -> XInfoProbe_
   XInfoProbeCheck _ -> XInfoProbeCheck_
   XInfoProbeOk _ -> XInfoProbeOk_
+  XDuressSetup _ -> XDuressSetup_
+  XDuressUnlock _ -> XDuressUnlock_
+  XDuressKey _ _ -> XDuressKey_
+  XDuressCheck -> XDuressCheck_
+  XDuressDecoy _ -> XDuressDecoy_
   XCallInv _ _ -> XCallInv_
   XCallOffer _ _ -> XCallOffer_
   XCallAnswer _ _ -> XCallAnswer_
@@ -1576,6 +1638,11 @@ appJsonToCM fwdDepth AppMessageJson {v, msgId, event, params} = do
       XInfoProbe_ -> XInfoProbe <$> p "probe"
       XInfoProbeCheck_ -> XInfoProbeCheck <$> p "probeHash"
       XInfoProbeOk_ -> XInfoProbeOk <$> p "probe"
+      XDuressSetup_ -> XDuressSetup <$> p "setup"
+      XDuressUnlock_ -> XDuressUnlock <$> p "wrappedKeys"
+      XDuressKey_ -> XDuressKey <$> p "vaultKey" <*> opt "additions"
+      XDuressCheck_ -> pure XDuressCheck
+      XDuressDecoy_ -> XDuressDecoy <$> p "decoy"
       XCallInv_ -> XCallInv <$> p "callId" <*> p "invitation"
       XCallOffer_ -> XCallOffer <$> p "callId" <*> p "offer"
       XCallAnswer_ -> XCallAnswer <$> p "callId" <*> p "answer"
@@ -1650,6 +1717,11 @@ chatToAppMessage chatMsg@ChatMessage {chatVRange, msgId, chatMsgEvent} = case en
       XInfoProbe probe -> o ["probe" .= probe]
       XInfoProbeCheck probeHash -> o ["probeHash" .= probeHash]
       XInfoProbeOk probe -> o ["probe" .= probe]
+      XDuressSetup setup -> o ["setup" .= setup]
+      XDuressUnlock wrappedKeys -> o ["wrappedKeys" .= wrappedKeys]
+      XDuressKey vaultKey additions -> o $ ("additions" .=? additions) ["vaultKey" .= vaultKey]
+      XDuressCheck -> JM.empty
+      XDuressDecoy decoy -> o ["decoy" .= decoy]
       XCallInv callId inv -> o ["callId" .= callId, "invitation" .= inv]
       XCallOffer callId offer -> o ["callId" .= callId, "offer" .= offer]
       XCallAnswer callId answer -> o ["callId" .= callId, "answer" .= answer]

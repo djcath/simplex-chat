@@ -30,10 +30,15 @@ import chat.simplex.common.ui.theme.*
 import chat.simplex.common.views.badges.BadgeStore
 import chat.simplex.common.views.badges.BadgeStoreError
 import chat.simplex.common.views.call.*
+import chat.simplex.common.views.chat.DuressIdle
+import chat.simplex.common.views.chat.offerDuressSetup
+import chat.simplex.common.views.chat.showDuressAlert
+import chat.simplex.common.views.chat.showDuressDecisionAlert
 import chat.simplex.common.views.chat.item.contentModerationPostLink
 import chat.simplex.common.views.chat.item.openBrowserAlert
 import chat.simplex.common.views.chat.item.showContentBlockedAlert
 import chat.simplex.common.views.chat.item.showQuotedItemDoesNotExistAlert
+import chat.simplex.common.views.chatlist.openDirectChat
 import chat.simplex.common.views.chatlist.openGroupChat
 import chat.simplex.common.views.database.deleteDatabaseBackups
 import chat.simplex.common.views.migration.MigrationFileLinkData
@@ -123,11 +128,12 @@ class AppPreferences {
   val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
   val backgroundServiceBatteryNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN, false)
   val autoRestartWorkerVersion = mkIntPreference(SHARED_PREFS_AUTO_RESTART_WORKER_VERSION, 0)
-  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true)
+  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true).pinned { true }
   val callOnLockScreen: SharedPreference<CallOnLockScreen> = mkSafeEnumPreference(SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN, CallOnLockScreen.default)
   val performLA = mkBoolPreference(SHARED_PREFS_PERFORM_LA, false)
   val laMode = mkEnumPreference(SHARED_PREFS_LA_MODE, LAMode.default) { LAMode.values().firstOrNull { it.name == this } }
   val laLockDelay = mkIntPreference(SHARED_PREFS_LA_LOCK_DELAY, 30)
+  val duressIdleLock = mkIntPreference(SHARED_PREFS_DURESS_IDLE_LOCK, 900)
   val laNoticeShown = mkBoolPreference(SHARED_PREFS_LA_NOTICE_SHOWN, false)
   val webrtcIceServers = mkStrPreference(SHARED_PREFS_WEBRTC_ICE_SERVERS, null)
   val privacyProtectScreen = mkBoolPreference(SHARED_PREFS_PRIVACY_PROTECT_SCREEN, true)
@@ -135,7 +141,7 @@ class AppPreferences {
   val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
   val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
   val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, true)
-  val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, false)
+  val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, true).pinned { true }
   // TODO remove
   val privacyChatListOpenLinks = mkEnumPreference(SHARED_PREFS_PRIVACY_CHAT_LIST_OPEN_LINKS, PrivacyChatListOpenLinksMode.ASK) { PrivacyChatListOpenLinksMode.values().firstOrNull { it.name == this } }
   val simplexLinkMode: SharedPreference<SimplexLinkMode> = mkSafeEnumPreference(SHARED_PREFS_PRIVACY_SIMPLEX_LINK_MODE, SimplexLinkMode.default)
@@ -181,9 +187,9 @@ class AppPreferences {
     },
     set = fun(proxy: NetworkProxy) { _networkProxy.set(json.encodeToString(proxy)) }
   )
-  val networkSessionMode: SharedPreference<TransportSessionMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SESSION_MODE, TransportSessionMode.default)
-  val networkSMPProxyMode: SharedPreference<SMPProxyMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_MODE, SMPProxyMode.default)
-  val networkSMPProxyFallback: SharedPreference<SMPProxyFallback> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_FALLBACK, SMPProxyFallback.default)
+  val networkSessionMode: SharedPreference<TransportSessionMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SESSION_MODE, TransportSessionMode.User)
+  val networkSMPProxyMode: SharedPreference<SMPProxyMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_MODE, SMPProxyMode.default).pinned(VeilPolicy::smpProxyMode)
+  val networkSMPProxyFallback: SharedPreference<SMPProxyFallback> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_FALLBACK, SMPProxyFallback.default).pinned(VeilPolicy::smpProxyFallback)
   val networkHostMode: SharedPreference<HostMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_HOST_MODE, HostMode.default)
   val networkRequiredHostMode = mkBoolPreference(SHARED_PREFS_NETWORK_REQUIRED_HOST_MODE, false)
   val networkSMPWebPortServers: SharedPreference<SMPWebPortServers> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_WEB_PORT_SERVERS, SMPWebPortServers.default)
@@ -243,8 +249,8 @@ class AppPreferences {
   /** after importing new database, this flag will be set and unset only after importing app settings in [initChatController] */
   val shouldImportAppSettings = mkBoolPreference(SHARED_PREFS_SHOULD_IMPORT_APP_SETTINGS, false)
 
-  val currentTheme = mkStrPreference(SHARED_PREFS_CURRENT_THEME, DefaultTheme.SYSTEM_THEME_NAME)
-  val systemDarkTheme = mkStrPreference(SHARED_PREFS_SYSTEM_DARK_THEME, DefaultTheme.DARK.themeName)
+  val currentTheme = mkStrPreference(SHARED_PREFS_CURRENT_THEME, DefaultTheme.SIMPLEX.themeName)
+  val systemDarkTheme = mkStrPreference(SHARED_PREFS_SYSTEM_DARK_THEME, DefaultTheme.SIMPLEX.themeName)
   val currentThemeIds = mkMapPreference(SHARED_PREFS_CURRENT_THEME_IDs, mapOf(), encode = {
     json.encodeToString(MapSerializer(String.serializer(), String.serializer()), it)
   }, decode = {
@@ -424,6 +430,7 @@ class AppPreferences {
     private const val SHARED_PREFS_PERFORM_LA = "PerformLA"
     private const val SHARED_PREFS_LA_MODE = "LocalAuthenticationMode"
     private const val SHARED_PREFS_LA_LOCK_DELAY = "LocalAuthenticationLockDelay"
+    private const val SHARED_PREFS_DURESS_IDLE_LOCK = "DuressIdleLock"
     private const val SHARED_PREFS_LA_NOTICE_SHOWN = "LANoticeShown"
     private const val SHARED_PREFS_WEBRTC_ICE_SERVERS = "WebrtcICEServers"
     private const val SHARED_PREFS_PRIVACY_PROTECT_SCREEN = "PrivacyProtectScreen"
@@ -750,7 +757,7 @@ object ChatController {
       }
       apiStartChat()
       appPrefs.chatStopped.set(false)
-      withLongRunningApi { BadgeStore.presentUnfinished() }
+      if (VeilPolicy.supporterBadges) withLongRunningApi { BadgeStore.presentUnfinished() }
       if (appPrefs.shouldDeleteDatabaseBackups.get()) {
         deleteDatabaseBackups()
         appPrefs.shouldDeleteDatabaseBackups.set(false)
@@ -820,7 +827,7 @@ object ChatController {
     chatModel.users.clear()
     chatModel.users.addAll(users)
     getUserChatData(rhId, keepingChatId = keepingChatId)
-    withLongRunningApi { BadgeStore.presentUnfinished() }
+    if (VeilPolicy.supporterBadges) withLongRunningApi { BadgeStore.presentUnfinished() }
     val invitation = chatModel.callInvitations.values.firstOrNull { inv -> inv.user.userId == toUserId }
     if (invitation != null && currentUser != null) {
       chatModel.callManager.reportNewIncomingCall(invitation.copy(user = currentUser))
@@ -838,7 +845,9 @@ object ChatController {
     chatModel.userTags.value = if (hasUser) apiGetChatTags(rhId) ?: emptyList() else emptyList()
     chatModel.activeChatTagFilter.value = null
     chatModel.updateChatTags(rhId)
-    if (hasUser) loadBadgeState(rhId)
+    if (hasUser && VeilPolicy.supporterBadges) loadBadgeState(rhId)
+    chatModel.duressAlertContactIds.value = if (hasUser) apiGetDuressAlerts(rhId) else emptySet()
+    if (hasUser) VeilPolicy.enforce(rhId)
   }
 
   // Spec: spec/api.md#startReceiver
@@ -1521,14 +1530,16 @@ object ChatController {
 
   suspend fun setChatItemTTL(rh: Long?, chatItemTTL: ChatItemTTL) {
     val userId = currentUserId("setChatItemTTL")
-    val r = sendCmd(rh, CC.APISetChatItemTTL(userId, chatItemTTL.seconds))
+    val ttl = if (VeilPolicy.allowedTTL(chatItemTTL)) chatItemTTL else VeilPolicy.maxMessageTTL
+    val r = sendCmd(rh, CC.APISetChatItemTTL(userId, ttl.seconds))
     if (r.result is CR.CmdOk) return
     throw Exception("failed to set chat item TTL: ${r.responseType} ${r.details}")
   }
 
   suspend fun setChatTTL(rh: Long?, chatType: ChatType, id: Long, chatItemTTL: ChatItemTTL?) {
     val userId = currentUserId("setChatTTL")
-    val r = sendCmd(rh, CC.APISetChatTTL(userId, chatType, id, chatItemTTL?.seconds))
+    val ttl = chatItemTTL?.takeIf { VeilPolicy.allowedTTL(it) }
+    val r = sendCmd(rh, CC.APISetChatTTL(userId, chatType, id, ttl?.seconds))
     if (r.result is CR.CmdOk) return
     throw Exception("failed to set chat TTL: ${r.responseType} ${r.details}")
   }
@@ -1669,6 +1680,48 @@ object ChatController {
     Log.e(TAG, "apiVerifyGroupMember bad response: ${r.responseType} ${r.details}")
     return null
   }
+  suspend fun apiSetDuressPhrases(rh: Long?, contactId: Long, phrases: DuressPhrases): Boolean = sendCommandOkResp(rh, CC.APISetDuressPhrases(contactId, phrases))
+
+  suspend fun apiLockDuressChat(rh: Long?, contactId: Long): Boolean = sendCommandOkResp(rh, CC.APILockDuressChat(contactId))
+
+  suspend fun apiLockAllDuressChats(rh: Long?) {
+    val userId = chatModel.currentUser.value?.userId ?: return
+    val r = sendCmd(rh, CC.APILockAllDuressChats(userId))
+    if (!(r is API.Result && r.res is CR.CmdOk)) Log.e(TAG, "apiLockAllDuressChats bad response: ${r.responseType} ${r.details}")
+  }
+
+  suspend fun apiRequestDuressCheck(rh: Long?, contactId: Long): Boolean = sendCommandOkResp(rh, CC.APIRequestDuressCheck(contactId))
+
+  suspend fun apiBurnDuressKey(rh: Long?, contactId: Long): Boolean = sendCommandOkResp(rh, CC.APIBurnDuressKey(contactId))
+
+  suspend fun apiClearDuressAlert(rh: Long?, contactId: Long): Boolean = sendCommandOkResp(rh, CC.APIClearDuressAlert(contactId))
+
+  suspend fun apiAcceptDuressSetup(rh: Long?, contactId: Long): Boolean = sendCommandOkResp(rh, CC.APIAcceptDuressSetup(contactId))
+
+  suspend fun apiAnswerDuressUnlock(rh: Long?, contactId: Long, realHistory: Boolean): Boolean = sendCommandOkResp(rh, CC.APIAnswerDuressUnlock(contactId, realHistory))
+
+  suspend fun apiGetDuressDecoy(rh: Long?, contactId: Long): List<DuressDecoyLine>? {
+    val r = sendCmd(rh, CC.APIGetDuressDecoy(contactId))
+    if (r is API.Result && r.res is CR.ContactDuressDecoy) return r.res.decoyLines
+    Log.e(TAG, "apiGetDuressDecoy bad response: ${r.responseType} ${r.details}")
+    return null
+  }
+
+  suspend fun apiGetDuressInfo(rh: Long?, contactId: Long): DuressInfo? {
+    val r = sendCmd(rh, CC.APIGetDuressInfo(contactId))
+    if (r is API.Result && r.res is CR.ContactDuressInfo) return r.res.duressInfo
+    Log.e(TAG, "apiGetDuressInfo bad response: ${r.responseType} ${r.details}")
+    return null
+  }
+
+  suspend fun apiGetDuressAlerts(rh: Long?): Set<Long> {
+    val userId = chatModel.currentUser.value?.userId ?: return emptySet()
+    val r = sendCmd(rh, CC.APIGetDuressAlerts(userId))
+    if (r is API.Result && r.res is CR.DuressAlerts) return r.res.contactIds.toSet()
+    Log.e(TAG, "apiGetDuressAlerts bad response: ${r.responseType} ${r.details}")
+    return emptySet()
+  }
+
 
   suspend fun apiAddContact(rh: Long?, incognito: Boolean): Pair<Pair<CreatedConnLink, PendingContactConnection>?, (() -> Unit)?> {
     val userId = try { currentUserId("apiAddContact") } catch (e: Exception) { return null to null }
@@ -2033,7 +2086,7 @@ object ChatController {
 
   suspend fun apiUpdateProfile(rh: Long?, profile: Profile): Pair<Profile, List<Contact>>? {
     val userId = kotlin.runCatching { currentUserId("apiUpdateProfile") }.getOrElse { return null }
-    val r = sendCmd(rh, CC.ApiUpdateProfile(userId, profile))
+    val r = sendCmd(rh, CC.ApiUpdateProfile(userId, profile.copy(preferences = VeilPolicy.userPrefs(profile.preferences))))
     if (r is API.Result && r.res is CR.UserProfileNoChange) return profile to emptyList()
     if (r is API.Result && r.res is CR.UserProfileUpdated) return r.res.toProfile to r.res.updateSummary.changedContacts
     if (r is API.Error && (r.err is ChatError.ChatErrorStore && r.err.storeError is StoreError.DuplicateName || r.err is ChatError.ChatErrorChat && r.err.errorType is ChatErrorType.UserExists)) {
@@ -2093,7 +2146,7 @@ object ChatController {
   }
 
   suspend fun apiSetContactPrefs(rh: Long?, contactId: Long, prefs: ChatPreferences): Contact? {
-    val r = sendCmd(rh, CC.ApiSetContactPrefs(contactId, prefs))
+    val r = sendCmd(rh, CC.ApiSetContactPrefs(contactId, VeilPolicy.contactPrefs(prefs)))
     if (r is API.Result && r.res is CR.ContactPrefsUpdated) return r.res.toContact
     Log.e(TAG, "apiSetContactPrefs bad response: ${r.responseType} ${r.details}")
     return null
@@ -2482,7 +2535,7 @@ object ChatController {
 
   suspend fun apiNewGroup(rh: Long?, incognito: Boolean, groupProfile: GroupProfile): GroupInfo? {
     val userId = kotlin.runCatching { currentUserId("apiNewGroup") }.getOrElse { return null }
-    val r = sendCmd(rh, CC.ApiNewGroup(userId, incognito, groupProfile))
+    val r = sendCmd(rh, CC.ApiNewGroup(userId, incognito, VeilPolicy.groupProfile(groupProfile)))
     if (r is API.Result && r.res is CR.GroupCreated) return r.res.groupInfo
     Log.e(TAG, "apiNewGroup bad response: ${r.responseType} ${r.details}")
     return null
@@ -2614,7 +2667,7 @@ object ChatController {
   }
 
   suspend fun apiUpdateGroup(rh: Long?, groupId: Long, groupProfile: GroupProfile, isChannel: Boolean): GroupInfo? {
-    val r = sendCmd(rh, CC.ApiUpdateGroupProfile(groupId, groupProfile))
+    val r = sendCmd(rh, CC.ApiUpdateGroupProfile(groupId, VeilPolicy.groupProfile(groupProfile)))
     val errorTitle = if (isChannel) MR.strings.error_saving_channel_profile else MR.strings.error_saving_group_profile
     return when {
       r is API.Result && r.res is CR.GroupUpdated -> r.res.toGroup
@@ -3007,6 +3060,14 @@ object ChatController {
   }
 
   // Spec: spec/api.md#processReceivedMsg
+  // The vault's items were restored into the database: the preview and an open chat are loaded again.
+  private suspend fun reloadDirectChat(rhId: Long?, contact: Contact) {
+    val cInfo = ChatInfo.Direct(contact)
+    val chat = apiGetChat(rhId, ChatType.Direct, contact.contactId, scope = null, pagination = ChatPagination.Last(1))?.first
+    if (chat != null) withContext(Dispatchers.Main) { chatModel.chatsContext.replaceChat(rhId, cInfo.id, chat) }
+    if (chatModel.chatId.value == cInfo.id) openDirectChat(rhId, contact.contactId)
+  }
+
   internal suspend fun processReceivedMsg(msg: API) {
     lastMsgReceivedTimestamp = System.currentTimeMillis()
     val rhId = msg.rhId
@@ -3014,6 +3075,47 @@ object ChatController {
     chatModel.addTerminalItem(TerminalItem.resp(rhId, msg))
     val r = msg.result
     when (r) {
+      is CR.ContactDuressAlert -> {
+        if (active(r.user)) {
+          withContext(Dispatchers.Main) {
+            chatModel.duressAlertContactIds.value += r.contact.contactId
+          }
+          // the chat now shows the contact's made-up history
+          reloadDirectChat(rhId, r.contact)
+          showDuressAlert(r.contact)
+        }
+      }
+      is CR.ContactDuressNoWord -> {
+        if (active(r.user)) showDuressDecisionAlert(rhId, r.contact)
+      }
+      is CR.ContactDuressRestored -> {
+        if (active(r.user)) reloadDirectChat(rhId, r.contact)
+      }
+      is CR.ContactDuressChanged -> {
+        if (active(r.user)) {
+          AlertManager.shared.showAlertMsg(
+            generalGetString(MR.strings.duress_phrases_changed_title),
+            String.format(generalGetString(MR.strings.duress_phrases_changed_desc), r.contact.displayName)
+          )
+        }
+      }
+      is CR.DuressChatLocked -> {
+        // the chat console and the notifications may show the chat's messages
+        ntfManager.cancelNotificationsForChat(r.contact.id)
+        withContext(Dispatchers.Main) {
+          chatModel.terminalItems.value = listOf()
+          if (active(r.user)) chatModel.chatsContext.clearChat(rhId, ChatInfo.Direct(r.contact))
+        }
+      }
+      is CR.DuressChatUnlocked -> {
+        DuressIdle.idleLocked = false
+        // an unlock answered while the chat is not in front is locked again at once
+        if (!active(r.user) || chatModel.chatId.value != r.contact.id || !isAppVisibleAndFocused()) {
+          apiLockDuressChat(rhId, r.contact.contactId)
+        } else {
+          reloadDirectChat(rhId, r.contact)
+        }
+      }
       is CR.ContactDeletedByContact -> {
         if (active(r.user) && r.contact.directOrUsed) {
           withContext(Dispatchers.Main) {
@@ -3038,6 +3140,8 @@ object ChatController {
         }
         if (r.contact.directOrUsed) {
           ntfManager.notifyContactConnected(r.user, r.contact)
+          // a new contact: offer the guided code word setup
+          if (active(r.user) && !r.contact.isBot && !r.contact.verified) offerDuressSetup(rhId, r.contact)
         }
       }
       is CR.ContactConnecting -> {
@@ -4043,6 +4147,10 @@ object ChatController {
   }
 }
 
+// A preference that always holds a value allowed by VeilPolicy, whatever is stored or set.
+fun <T> SharedPreference<T>.pinned(policy: (T) -> T): SharedPreference<T> =
+  SharedPreference(get = { policy(get()) }, set = { set(policy(it)) })
+
 class SharedPreference<T>(val get: () -> T, set: (T) -> Unit) {
   val set: (T) -> Unit
   private val _state: MutableState<T> = mutableStateOf(get())
@@ -4192,6 +4300,17 @@ sealed class CC {
   class APIGetGroupMemberCode(val groupId: Long, val groupMemberId: Long): CC()
   class APIVerifyContact(val contactId: Long, val connectionCode: String?): CC()
   class APIVerifyGroupMember(val groupId: Long, val groupMemberId: Long, val connectionCode: String?): CC()
+  class APISetDuressPhrases(val contactId: Long, val phrases: DuressPhrases): CC()
+  class APILockDuressChat(val contactId: Long): CC()
+  class APILockAllDuressChats(val userId: Long): CC()
+  class APIRequestDuressCheck(val contactId: Long): CC()
+  class APIBurnDuressKey(val contactId: Long): CC()
+  class APIClearDuressAlert(val contactId: Long): CC()
+  class APIAcceptDuressSetup(val contactId: Long): CC()
+  class APIGetDuressDecoy(val contactId: Long): CC()
+  class APIGetDuressInfo(val contactId: Long): CC()
+  class APIGetDuressAlerts(val userId: Long): CC()
+  class APIAnswerDuressUnlock(val contactId: Long, val realHistory: Boolean): CC()
   class APIAddContact(val userId: Long, val incognito: Boolean): CC()
   class ApiSetConnectionIncognito(val connId: Long, val incognito: Boolean): CC()
   class ApiChangeConnectionUser(val connId: Long, val userId: Long): CC()
@@ -4410,6 +4529,17 @@ sealed class CC {
     is APIGetGroupMemberCode -> "/_get code #$groupId $groupMemberId"
     is APIVerifyContact -> "/_verify code @$contactId" + if (connectionCode != null) " $connectionCode" else ""
     is APIVerifyGroupMember -> "/_verify code #$groupId $groupMemberId" + if (connectionCode != null) " $connectionCode" else ""
+    is APISetDuressPhrases -> "/_duress set @$contactId ${json.encodeToString(phrases)}"
+    is APILockDuressChat -> "/_duress lock @$contactId"
+    is APILockAllDuressChats -> "/_duress lock all $userId"
+    is APIRequestDuressCheck -> "/_duress check @$contactId"
+    is APIBurnDuressKey -> "/_duress burn @$contactId"
+    is APIClearDuressAlert -> "/_duress clear @$contactId"
+    is APIAcceptDuressSetup -> "/_duress accept @$contactId"
+    is APIGetDuressDecoy -> "/_duress decoy @$contactId"
+    is APIGetDuressInfo -> "/_duress info @$contactId"
+    is APIGetDuressAlerts -> "/_duress alerts $userId"
+    is APIAnswerDuressUnlock -> "/_duress answer @$contactId ${if (realHistory) "real" else "fake"}"
     is APIAddContact -> "/_connect $userId incognito=${onOff(incognito)}"
     is ApiSetConnectionIncognito -> "/_set incognito :$connId ${onOff(incognito)}"
     is ApiChangeConnectionUser -> "/_set conn user :$connId $userId"
@@ -4608,6 +4738,17 @@ sealed class CC {
     is APIGetGroupMemberCode -> "apiGetGroupMemberCode"
     is APIVerifyContact -> "apiVerifyContact"
     is APIVerifyGroupMember -> "apiVerifyGroupMember"
+    is APISetDuressPhrases -> "apiSetDuressPhrases"
+    is APILockDuressChat -> "apiLockDuressChat"
+    is APILockAllDuressChats -> "apiLockAllDuressChats"
+    is APIRequestDuressCheck -> "apiRequestDuressCheck"
+    is APIBurnDuressKey -> "apiBurnDuressKey"
+    is APIClearDuressAlert -> "apiClearDuressAlert"
+    is APIAcceptDuressSetup -> "apiAcceptDuressSetup"
+    is APIGetDuressDecoy -> "apiGetDuressDecoy"
+    is APIGetDuressInfo -> "apiGetDuressInfo"
+    is APIGetDuressAlerts -> "apiGetDuressAlerts"
+    is APIAnswerDuressUnlock -> "apiAnswerDuressUnlock"
     is APIAddContact -> "apiAddContact"
     is ApiSetConnectionIncognito -> "apiSetConnectionIncognito"
     is ApiChangeConnectionUser -> "apiChangeConnectionUser"
@@ -4701,6 +4842,7 @@ sealed class CC {
       is ApiUnhideUser -> ApiUnhideUser(userId, obfuscate(viewPwd))
       is ApiDeleteUser -> ApiDeleteUser(userId, delSMPQueues, obfuscateOrNull(viewPwd))
       is TestStorageEncryption -> TestStorageEncryption(obfuscate(key))
+      is APISetDuressPhrases -> APISetDuressPhrases(contactId, DuressPhrases(phrases.clearWords.map { obfuscate(it) }, obfuscate(phrases.duressWords)))
       // a code or a store receipt is a bearer secret until it is redeemed, and the terminal shows and copies cmdString
       is ApiRedeemBadgeCode -> ApiRedeemBadgeCode(userId, obfuscate(code))
       is ApiPurchaseBadge -> ApiPurchaseBadge(userId, echoedInvoiceId, origin, when (payment) {
@@ -5593,7 +5735,7 @@ enum class TransportSessionMode {
   @SerialName("entity") Entity;
 
   companion object {
-    val default = Session
+    val default = User
     val safeValues = arrayOf(User, Session, Server)
   }
 }
@@ -6955,6 +7097,16 @@ sealed class CR {
   @Serializable @SerialName("contactDeletedByContact") class ContactDeletedByContact(val user: UserRef, val contact: Contact): CR()
   @Serializable @SerialName("itemsReadForChat") class ItemsReadForChat(val user: UserRef, val chatInfo: ChatInfo): CR()
   @Serializable @SerialName("chatCleared") class ChatCleared(val user: UserRef, val chatInfo: ChatInfo): CR()
+  @Serializable @SerialName("contactDuressSetup") class ContactDuressSetup(val user: UserRef, val contact: Contact): CR()
+  @Serializable @SerialName("contactDuressChanged") class ContactDuressChanged(val user: UserRef, val contact: Contact): CR()
+  @Serializable @SerialName("contactDuressAlert") class ContactDuressAlert(val user: UserRef, val contact: Contact, val decoyLines: List<DuressDecoyLine>): CR()
+  @Serializable @SerialName("duressChatUnlocked") class DuressChatUnlocked(val user: UserRef, val contact: Contact): CR()
+  @Serializable @SerialName("duressChatLocked") class DuressChatLocked(val user: UserRef, val contact: Contact): CR()
+  @Serializable @SerialName("contactDuressDecoy") class ContactDuressDecoy(val user: UserRef, val contact: Contact, val decoyLines: List<DuressDecoyLine>): CR()
+  @Serializable @SerialName("contactDuressInfo") class ContactDuressInfo(val user: UserRef, val contact: Contact, val duressInfo: DuressInfo): CR()
+  @Serializable @SerialName("duressAlerts") class DuressAlerts(val user: UserRef, val contactIds: List<Long>): CR()
+  @Serializable @SerialName("contactDuressNoWord") class ContactDuressNoWord(val user: UserRef, val contact: Contact): CR()
+  @Serializable @SerialName("contactDuressRestored") class ContactDuressRestored(val user: UserRef, val contact: Contact): CR()
   @Serializable @SerialName("userProfileNoChange") class UserProfileNoChange(val user: User): CR()
   @Serializable @SerialName("userProfileUpdated") class UserProfileUpdated(val user: User, val fromProfile: Profile, val toProfile: Profile, val updateSummary: UserProfileUpdateSummary): CR()
   @Serializable @SerialName("userPrivacy") class UserPrivacy(val user: User, val updatedUser: User): CR()
@@ -7162,6 +7314,16 @@ sealed class CR {
     is ContactDeletedByContact -> "contactDeletedByContact"
     is ItemsReadForChat -> "itemsReadForChat"
     is ChatCleared -> "chatCleared"
+    is ContactDuressSetup -> "contactDuressSetup"
+    is ContactDuressChanged -> "contactDuressChanged"
+    is ContactDuressAlert -> "contactDuressAlert"
+    is DuressChatUnlocked -> "duressChatUnlocked"
+    is DuressChatLocked -> "duressChatLocked"
+    is ContactDuressDecoy -> "contactDuressDecoy"
+    is ContactDuressInfo -> "contactDuressInfo"
+    is ContactDuressNoWord -> "contactDuressNoWord"
+    is ContactDuressRestored -> "contactDuressRestored"
+    is DuressAlerts -> "duressAlerts"
     is UserProfileNoChange -> "userProfileNoChange"
     is UserProfileUpdated -> "userProfileUpdated"
     is UserPrivacy -> "userPrivacy"
@@ -7359,6 +7521,16 @@ sealed class CR {
     is ContactDeletedByContact -> withUser(user, json.encodeToString(contact))
     is ItemsReadForChat -> withUser(user, json.encodeToString(chatInfo))
     is ChatCleared -> withUser(user, json.encodeToString(chatInfo))
+    is ContactDuressSetup -> withUser(user, json.encodeToString(contact))
+    is ContactDuressChanged -> withUser(user, json.encodeToString(contact))
+    is ContactDuressAlert -> withUser(user, "contact: ${json.encodeToString(contact)}\nlines: ${decoyLines.size}")
+    is DuressChatUnlocked -> withUser(user, json.encodeToString(contact))
+    is DuressChatLocked -> withUser(user, json.encodeToString(contact))
+    is ContactDuressDecoy -> withUser(user, "contact: ${json.encodeToString(contact)}\nlines: ${decoyLines.size}")
+    is ContactDuressInfo -> withUser(user, json.encodeToString(duressInfo))
+    is DuressAlerts -> withUser(user, json.encodeToString(contactIds))
+    is ContactDuressNoWord -> withUser(user, json.encodeToString(contact))
+    is ContactDuressRestored -> withUser(user, json.encodeToString(contact))
     is UserProfileNoChange -> withUser(user, noDetails())
     is UserProfileUpdated -> withUser(user, json.encodeToString(toProfile))
     is UserPrivacy -> withUser(user, json.encodeToString(updatedUser))
@@ -9036,7 +9208,7 @@ data class AppSettings(
         privacyAskToApproveRelays = true,
         privacyAcceptImages = true,
         privacyLinkPreviews = true,
-        privacySanitizeLinks = false,
+        privacySanitizeLinks = true,
         privacyChatListOpenLinks = PrivacyChatListOpenLinksMode.ASK,
         privacyShowChatPreviews = true,
         privacySaveLastDraft = true,
@@ -9044,7 +9216,7 @@ data class AppSettings(
         privacyMediaBlurRadius = 0,
         privacyContactDeletion = ContactDeletion.Ask,
         notificationMode = AppSettingsNotificationMode.INSTANT,
-        notificationPreviewMode = AppSettingsNotificationPreviewMode.MESSAGE,
+        notificationPreviewMode = AppSettingsNotificationPreviewMode.CONTACT,
         webrtcPolicyRelay = true,
         webrtcICEServers = emptyList(),
         confirmRemoteSessions = false,
@@ -9058,7 +9230,7 @@ data class AppSettings(
         uiProfileImageCornerRadius = 22.5f,
         uiChatItemRoundness = 0.75f,
         uiChatItemTail = true,
-        uiColorScheme = DefaultTheme.SYSTEM_THEME_NAME,
+        uiColorScheme = DefaultTheme.SIMPLEX.themeName,
         uiDarkColorScheme = DefaultTheme.SIMPLEX.themeName,
         uiCurrentThemeIds = null,
         uiThemes = null,
@@ -9296,3 +9468,20 @@ fun showClientNoticeAlert(server: String, preset: Boolean, expiresAt: Instant?) 
     }
   }
 }
+
+@Serializable
+data class DuressPhrases(val clearWords: List<String>, val duressWords: String)
+
+@Serializable
+data class DuressDecoyLine(val decoySent: Boolean, val decoyText: String, val decoyTs: Instant)
+
+@Serializable
+data class DuressInfo(
+  val ownPhrasesSet: Boolean,
+  val contactPhrasesSet: Boolean,
+  val contactPhrasesChanged: Boolean,
+  val contactAlert: Boolean,
+  val chatProtected: Boolean,
+  val chatLocked: Boolean,
+  val contactUnlockPending: Boolean = false
+)

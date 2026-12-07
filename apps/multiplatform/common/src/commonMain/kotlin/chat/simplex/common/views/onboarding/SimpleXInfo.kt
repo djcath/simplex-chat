@@ -173,14 +173,15 @@ fun SimpleXInfoLayout(
 
 @Composable
 fun SimpleXLogo() {
-  Image(
-    painter = painterResource(if (isInDarkTheme()) MR.images.logo_light else MR.images.logo),
-    contentDescription = stringResource(MR.strings.image_descr_simplex_logo),
-    contentScale = ContentScale.FillWidth,
-    modifier = Modifier
-      .padding(bottom = 10.dp)
-      .fillMaxWidth()
-  )
+  Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Image(
+      painter = painterResource(if (isInDarkTheme()) MR.images.veil_logo_light else MR.images.veil_logo),
+      contentDescription = stringResource(MR.strings.image_descr_simplex_logo),
+      contentScale = ContentScale.FillWidth,
+      modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth()
+    )
+    Text(stringResource(MR.strings.powered_by_simplex), Modifier.wrapContentWidth(unbounded = true), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.secondary, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+  }
 }
 
 @Composable

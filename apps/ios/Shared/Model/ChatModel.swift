@@ -21,6 +21,12 @@ actor TerminalItems {
         terminalItems
     }
 
+    // a locked code-word chat leaves no messages in the chat console
+    func clear() async {
+        terminalItems = []
+        await MainActor.run { ChatModel.shared.terminalItems = [] }
+    }
+
     func add(_ item: TerminalItem) async {
         addTermItem(&terminalItems, item)
         let m = ChatModel.shared
@@ -446,6 +452,8 @@ final class ChatModel: ObservableObject {
     @Published var showingTerminal = false
     @Published var terminalItems: [TerminalItem] = []
     @Published var userAddress: UserContactLink?
+    // contacts of the active user who unlocked under duress
+    @Published var duressAlertContactIds: Set<Int64> = []
     @Published var chatItemTTL: ChatItemTTL = .none
     @Published var appOpenUrl: URL?
     @Published var appOpenUrlLater: URL?

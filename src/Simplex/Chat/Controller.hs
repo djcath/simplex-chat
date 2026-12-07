@@ -55,6 +55,7 @@ import Numeric.Natural
 import qualified Paths_simplex_chat as SC
 import Simplex.Chat.AppSettings
 import Simplex.Chat.Call
+import Simplex.Chat.Duress.Decoy (DecoyLine)
 import Simplex.Chat.Delivery
 import Simplex.Chat.Messages
 import Simplex.Chat.Messages.CIContent
@@ -545,6 +546,17 @@ data ChatCommand
   | APIVerifyGroupMember GroupId GroupMemberId (Maybe Text)
   | APIEnableContact ContactId
   | APIEnableGroupMember GroupId GroupMemberId
+  | APISetDuressPhrases {contactId :: ContactId, duressPhrases :: DuressPhrases}
+  | APILockDuressChat ContactId
+  | APIRequestDuressCheck ContactId
+  | APIBurnDuressKey ContactId
+  | APIClearDuressAlert ContactId
+  | APIAcceptDuressSetup ContactId
+  | APIAnswerDuressUnlock {contactId :: ContactId, realHistory :: Bool}
+  | APIGetDuressDecoy ContactId
+  | APIGetDuressInfo ContactId
+  | APIGetDuressAlerts UserId
+  | APILockAllDuressChats UserId
   | SetShowMessages ChatName MsgFilter
   | SetSendReceipts ChatName (Maybe Bool)
   | SetShowMemberMessages GroupName ContactName Bool
@@ -868,6 +880,9 @@ data ChatResponse
   | CRGroupChatItemsDeleted {user :: User, groupInfo :: GroupInfo, chatItemIDs :: [ChatItemId], byUser :: Bool, member_ :: Maybe GroupMember}
   | CRBroadcastSent {user :: User, msgContent :: MsgContent, successes :: Int, failures :: Int, timestamp :: UTCTime}
   | CRCmdOk {user_ :: Maybe User}
+  | CRContactDuressDecoy {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
+  | CRContactDuressInfo {user :: User, contact :: Contact, duressInfo :: DuressInfo}
+  | CRDuressAlerts {user :: User, contactIds :: [ContactId]}
   | CRChatHelp {helpSection :: HelpSection}
   | CRWelcome {user :: User}
   | CRGroupCreated {user :: User, groupInfo :: GroupInfo}
@@ -1008,6 +1023,13 @@ data ChatEvent
   | CEvtNameMoved {user :: User, contactIds :: [ContactId], groupIds :: [GroupId]}
   | CEvtGroupMemberUpdated {user :: User, groupInfo :: GroupInfo, fromMember :: GroupMember, toMember :: GroupMember}
   | CEvtContactDeletedByContact {user :: User, contact :: Contact}
+  | CEvtContactDuressSetup {user :: User, contact :: Contact}
+  | CEvtContactDuressChanged {user :: User, contact :: Contact}
+  | CEvtContactDuressNoWord {user :: User, contact :: Contact}
+  | CEvtContactDuressRestored {user :: User, contact :: Contact}
+  | CEvtContactDuressAlert {user :: User, contact :: Contact, decoyLines :: [DecoyLine]}
+  | CEvtDuressChatUnlocked {user :: User, contact :: Contact}
+  | CEvtDuressChatLocked {user :: User, contact :: Contact}
   | CEvtReceivedContactRequest {user :: User, contactRequest :: UserContactRequest, chat_ :: Maybe AChat}
   | CEvtServiceRequest {user :: User, requestId :: AgentInvId, signerKey :: Maybe C.PublicKeyEd25519, requestData :: J.Object}
   | CEvtServiceReplySent {connectionId :: AgentConnId}
@@ -1298,6 +1320,26 @@ instance FromJSON UserPwd where
 instance ToJSON UserPwd where
   toJSON (UserPwd p) = toJSON p
   toEncoding (UserPwd p) = toEncoding p
+
+data DuressPhrases = DuressPhrases {clearWords :: [Text], duressWords :: Text}
+
+instance Show DuressPhrases where
+  show _ = "DuressPhrases <hidden>"
+
+-- | What the apps show for a contact: whether each side has set phrases, whether the contact's
+-- changed phrases wait for acceptance, whether the contact is under duress, and the state of this
+-- user's own vaults for the chat.
+data DuressInfo = DuressInfo
+  { ownPhrasesSet :: Bool,
+    contactPhrasesSet :: Bool,
+    contactPhrasesChanged :: Bool,
+    contactAlert :: Bool,
+    chatProtected :: Bool,
+    chatLocked :: Bool,
+    -- | the contact's unlock had no code word, and waits for this user's answer
+    contactUnlockPending :: Bool
+  }
+  deriving (Show)
 
 newtype AgentQueueId = AgentQueueId QueueId
   deriving (Eq, Show)
@@ -1892,6 +1934,10 @@ withAgent' :: (AgentClient -> IO a) -> CM' a
 withAgent' action = asks smpAgent >>= liftIO . action
 
 $(JQ.deriveJSON (enumJSON $ dropPrefix "HS") ''HelpSection)
+
+$(JQ.deriveJSON defaultJSON ''DuressPhrases)
+
+$(JQ.deriveJSON defaultJSON ''DuressInfo)
 
 $(JQ.deriveJSON (sumTypeJSON $ dropPrefix "CLQ") ''ChatListQuery)
 

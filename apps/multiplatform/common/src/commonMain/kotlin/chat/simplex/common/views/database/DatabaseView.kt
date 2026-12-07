@@ -351,9 +351,9 @@ fun TtlOptions(
   default: State<ChatItemTTL>? = null
 ) {
   val values = remember {
-    val all: ArrayList<ChatItemTTL> = arrayListOf(ChatItemTTL.None, ChatItemTTL.Year, ChatItemTTL.Month, ChatItemTTL.Week, ChatItemTTL.Day)
+    val all: ArrayList<ChatItemTTL> = ArrayList(VeilPolicy.messageTTLOptions)
     val currentValue = current.value
-    if (currentValue is ChatItemTTL.Seconds) {
+    if (currentValue is ChatItemTTL.Seconds && VeilPolicy.allowedTTL(currentValue)) {
       all.add(currentValue)
     }
     val options: MutableList<Pair<ChatItemTTL?, String>> = all.map { it to it.text }.toMutableList()

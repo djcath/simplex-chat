@@ -692,6 +692,48 @@ ALTER TABLE test_chat_schema.connections_sync ALTER COLUMN connections_sync_id A
 
 
 
+CREATE TABLE test_chat_schema.contact_duress (
+    contact_duress_id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    contact_id bigint NOT NULL,
+    own_public_key bytea,
+    own_private_key bytea,
+    peer_public_key bytea,
+    peer_setup text,
+    peer_setup_pending text,
+    peer_pending_unlock bytea,
+    peer_decoy bytea,
+    peer_decoy_open text,
+    peer_alert smallint DEFAULT 0 NOT NULL,
+    wrapped_vault_keys bytea,
+    vault_a bytea,
+    vault_b bytea,
+    session_key bytea,
+    unlock_sent smallint DEFAULT 0 NOT NULL,
+    unlock_sent_at timestamp with time zone,
+    peer_decision_pending smallint DEFAULT 0 NOT NULL,
+    peer_decoy_end timestamp with time zone,
+    mirror_active smallint DEFAULT 0 NOT NULL,
+    mirror_key bytea,
+    mirror_vault bytea,
+    real_local bytea,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL
+);
+
+
+
+ALTER TABLE test_chat_schema.contact_duress ALTER COLUMN contact_duress_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME test_chat_schema.contact_duress_contact_duress_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE test_chat_schema.contact_profiles (
     contact_profile_id bigint NOT NULL,
     display_name text NOT NULL,
@@ -1965,6 +2007,11 @@ ALTER TABLE ONLY test_chat_schema.connections_sync
 
 
 
+ALTER TABLE ONLY test_chat_schema.contact_duress
+    ADD CONSTRAINT contact_duress_pkey PRIMARY KEY (contact_duress_id);
+
+
+
 ALTER TABLE ONLY test_chat_schema.contact_profiles
     ADD CONSTRAINT contact_profiles_pkey PRIMARY KEY (contact_profile_id);
 
@@ -2624,6 +2671,14 @@ CREATE INDEX idx_connections_via_contact_uri_hash ON test_chat_schema.connection
 
 
 CREATE INDEX idx_connections_via_user_contact_link ON test_chat_schema.connections USING btree (via_user_contact_link);
+
+
+
+CREATE UNIQUE INDEX idx_contact_duress_contact_id ON test_chat_schema.contact_duress USING btree (contact_id);
+
+
+
+CREATE INDEX idx_contact_duress_user_id ON test_chat_schema.contact_duress USING btree (user_id);
 
 
 
@@ -3342,6 +3397,16 @@ ALTER TABLE ONLY test_chat_schema.connections
 
 ALTER TABLE ONLY test_chat_schema.connections
     ADD CONSTRAINT connections_via_contact_fkey FOREIGN KEY (via_contact) REFERENCES test_chat_schema.contacts(contact_id) ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY test_chat_schema.contact_duress
+    ADD CONSTRAINT contact_duress_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES test_chat_schema.contacts(contact_id) ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY test_chat_schema.contact_duress
+    ADD CONSTRAINT contact_duress_user_id_fkey FOREIGN KEY (user_id) REFERENCES test_chat_schema.users(user_id) ON DELETE CASCADE;
 
 
 

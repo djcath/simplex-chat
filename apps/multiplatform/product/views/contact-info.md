@@ -13,6 +13,7 @@ View contact details, manage per-contact preferences, verify security codes for 
 - **Sub-navigation**:
   - Contact preferences -> `ContactPreferencesView` (via `ModalManager.end`)
   - Security code verification -> `VerifyCodeView` (via `ModalManager.end`)
+  - Code words -> `DuressView` (via `ModalManager.end`), for a verified contact
   - Chat wallpaper -> wallpaper editor
   - Group profile view (for group-direct contacts)
 
@@ -79,6 +80,24 @@ Shown when `connectionStats` is available:
 | Verified badge | Shows checkmark when contact is verified |
 | Code comparison | Side-by-side code display for out-of-band verification via `apiVerifyContact` |
 
+### Code Words
+
+Shown as a "Code words" row under the security code when the contact is verified. It opens `DuressView`:
+
+| Element | Description |
+|---|---|
+| Set / Change code words | Opens `DuressPhrasesView`: 1 to 5 clear phrases and one duress phrase, 2 to 4 words each, masked; Save is enabled when they follow the core's rules |
+| This chat | Locked or Unlocked, once both sides have set code words |
+| Lock chat now | Locks the chat: its history leaves the database until the contact's device returns a key |
+| Lock after inactivity | 1, 5, 15 (default) or 30 minutes, or Never; one setting for the app |
+| Show what their screen shows | While the contact is under duress: their made-up history, as the user's side sees it (`DuressDecoyView`) |
+| Clear warning | Ends the alert and removes the ring from the contact's picture |
+| Accept new code words | When the contact set new phrases; confirmation asks to check in person first |
+| Ask them to unlock again | Locks the contact's chat on their device |
+| Destroy their history key | Confirmation, then the contact's vaults can never open again |
+
+A chat locks when the user leaves it, after the chosen time without a touch, click or key, when the Android app is hidden and when the desktop window is minimized. Pressing and holding "Your chats" in the chat list (or right-clicking it on desktop) closes the open chat and locks every code-word chat. In the chat list, a contact under duress has a faint ring around their picture.
+
 ### Developer Tools Section
 
 Shown when `developerTools` preference is enabled:
@@ -122,3 +141,4 @@ The deletion is `apiDeleteContact` with `ChatDeleteMode.Entity` (Keep conversati
 | `ChatInfoView.kt` | `views/chat/ChatInfoView.kt` |
 | `ContactPreferences.kt` | `views/chat/ContactPreferences.kt` |
 | `VerifyCodeView.kt` | `views/chat/VerifyCodeView.kt` |
+| `DuressView.kt` | `views/chat/DuressView.kt` |

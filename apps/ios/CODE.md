@@ -171,6 +171,7 @@ After completing all changes (code + documentation), you MUST run an adversarial
 | Shared/Views/Chat/ComposeMessage/ComposeView.swift | spec/client/compose.md | product/views/chat.md |
 | Shared/Views/Chat/ChatItem/ | spec/client/chat-view.md | product/views/chat.md |
 | Shared/Views/Chat/ChatInfoView.swift | spec/client/chat-view.md | product/views/contact-info.md |
+| Shared/Views/Chat/DuressView.swift | spec/client/chat-view.md | product/views/contact-info.md |
 | Shared/Views/Chat/Group/GroupChatInfoView.swift | spec/client/chat-view.md | product/views/group-info.md |
 | Shared/Views/Chat/Group/AddGroupMembersView.swift | spec/client/chat-view.md | product/views/group-info.md |
 | Shared/Views/Chat/Group/GroupLinkView.swift | spec/client/chat-view.md | product/views/group-info.md |

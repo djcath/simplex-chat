@@ -16,6 +16,7 @@ Source: `common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatView.kt
 8. [GroupChatInfoView](#8-groupchatinfoview)
 9. [Source Files](#9-source-files)
 10. [Terminal Layout](#10-terminal-layout)
+11. [Duress Code Words](#11-duress-code-words)
 
 ---
 
@@ -558,3 +559,29 @@ Layout controls:
 | Chat theme screen, first section ([`ChatLayoutSection`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt#L1316)) | the chat default, "(chat)" when the chat layout is the default, otherwise "(default)"; the other layout | chat theme record, by [`setChatLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt#L1385) and `apiSetChatUIThemes` |
 | Appearance › Themes, app theme destination ([`ChatLayoutRow`](../../common/src/commonMain/kotlin/chat/simplex/common/views/usersettings/Appearance.kt#L950)) | Classic, Terminal; the selection is `profileChatLayout(null)` | `appPrefs.chatLayout` |
 | Appearance › Themes, profile destination | `profileChatLayout(null)` "(default)"; the other layout | profile theme record, by `saveThemeToDatabase` and `apiSetUserUIThemes` |
+
+---
+
+## 11. Duress Code Words
+
+**Location:** [`DuressView.kt`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt)
+
+The core keeps the whole state of a chat's code words (plans/2026-12-05-duress-code-words.md); the app reads it with `apiGetDuressInfo` and sends commands. The "Code words" row ([`DuressButton`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/ChatInfoView.kt#L1221)) shows in ChatInfoView only for a verified contact.
+
+| Function | Role |
+|---|---|
+| [`DuressView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L45) | Loads `DuressInfo`, opens the other screens, confirms accepting changed phrases and destroying the key |
+| [`DuressLayout`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L106) | Two sections: the user's code words with the chat's lock state; the contact's code words with the alert actions |
+| [`validDuressPhrases`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L180) | The core's rules (1 to 5 clear phrases, 2 to 4 words and 8 letters each, all distinct after normalising), to enable Save |
+| [`DuressPhrasesView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L186) | Clear phrases (masked fields, up to 5) and the duress phrase; Save calls `apiSetDuressPhrases` |
+| [`DuressDecoyView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L230) | The contact's decoy as the user's side sees it, from `apiGetDuressDecoy` |
+| `lockDuressChatsWhenIdle` | Collected from MainScreen: locks every chat once after `duressIdleLock` seconds (default 900; 0 is never) without a touch, click or key, recorded by `recordDuressActivity` on the root of AppScreen |
+| `lockDuressChatsNow` | Panic lock: press and hold "Your chats" in ChatListToolbar, or right-click it; closes the open chat and every modal, then locks every chat |
+| [`lockDuressChatsOnLeave`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt#L316) | Collected from MainScreen ([App.kt](../../common/src/commonMain/kotlin/chat/simplex/common/App.kt#L267)): leaving a direct chat locks it |
+
+Locking: on Android, [`AppLock.appWasHidden`](../../common/src/commonMain/kotlin/chat/simplex/common/AppLock.kt#L289) calls `lockAllDuressChats` (pause, stop, call end); on desktop, DesktopApp locks when the window is minimized or hidden to the tray, and a lost focus alone does not lock. The alert cue is a faint ring on the contact's avatar in [`ChatPreviewView`](../../common/src/commonMain/kotlin/chat/simplex/common/views/chatlist/ChatPreviewView.kt#L411) while the contact is in `ChatModel.duressAlertContactIds`.
+
+Events: `DuressChatLocked` also clears `ChatModel.terminalItems` and the chat's notifications, as the chat console and the notification shade could show the chat's messages. `DuressChatUnlocked` for a chat that is not open, or while the app is not visible and focused (on desktop, a window without focus), is locked again at once with `apiLockDuressChat`, so a late answer from the contact never leaves the real history open unattended; it also clears `DuressIdle.idleLocked`, so the inactivity lock runs again.
+
+[GAP] Desktop: a locked screen of the computer is covered only by the inactivity lock (GAP-11).
+

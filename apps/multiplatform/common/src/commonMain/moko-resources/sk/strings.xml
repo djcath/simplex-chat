@@ -15,7 +15,7 @@
     <string name="connect_plan_open_group">Otvoriť skupinu</string>
     <string name="connect_plan_open_new_group">Otvoriť novú skupinu</string>
     <string name="error_parsing_uri_title">Neplatný odkaz</string>
-    <string name="error_parsing_uri_desc">Prosím skontrolujte, že SimpleX odkaz je správny.</string>
+    <string name="error_parsing_uri_desc">Prosím skontrolujte, že VeilX odkaz je správny.</string>
     <string name="opening_database">Otváranie databázy…</string>
     <string name="database_migration_in_progress">Prebieha migrácia databázy.\nMôže to trvať niekoľko minút.</string>
     <string name="non_content_uri_alert_title">Neplatná cesta súboru</string>
@@ -71,9 +71,9 @@
     <string name="abort_switch_receiving_address">Prerušiť zmenu adresy</string>
     <string name="abort_switch_receiving_address_question">Prerušiť zmenu adresy?</string>
     <string name="onboarding_network_about_operators">O operátoroch</string>
-    <string name="about_simplex">O SimpleX</string>
-    <string name="learn_more_about_address">O adrese SimpleX</string>
-    <string name="about_simplex_chat">O SimpleX Chat</string>
+    <string name="about_simplex">O VeilX</string>
+    <string name="learn_more_about_address">O adrese VeilX</string>
+    <string name="about_simplex_chat">O VeilX</string>
     <string name="above_then_preposition_continuation">vyššie, potom:</string>
     <string name="color_primary">Sfarbenie</string>
     <string name="network_enable_socks_info">Pristupovať k serverom cez SOCKS proxy na porte %d? Pred povolením tejto možnosti musí byť spustená proxy.</string>
@@ -141,7 +141,7 @@
     <string name="enable_sending_member_reports">Povoliť nahlasovanie správ moderátorom.</string>
     <string name="allow_to_send_disappearing">Povoliť posielanie miznúcich správ.</string>
     <string name="allow_to_send_files">Povoliť posielanie súborov a médií.</string>
-    <string name="allow_to_send_simplex_links">Povoliť posielanie SimpleX odkazov.</string>
+    <string name="allow_to_send_simplex_links">Povoliť posielanie VeilX odkazov.</string>
     <string name="allow_to_send_voice">Povoliť posielanie hlasových správ.</string>
     <string name="allow_voice_messages_question">Povoliť hlasové správy?</string>
     <string name="allow_your_contacts_adding_message_reactions">Povoliť kontaktom pridávať reakcie na správy.</string>
@@ -228,7 +228,7 @@
     <string name="create_another_profile_button">Vytvoriť profil</string>
     <string name="create_group">Vytvoriť tajnú skupinu</string>
     <string name="create_secret_group_title">Vytvorenie tajnej skupiny</string>
-    <string name="create_simplex_address">Vytvoriť SimpleX adresu</string>
+    <string name="create_simplex_address">Vytvoriť VeilX adresu</string>
     <string name="create_your_profile">Vytvorte si svoj profil</string>
     <string name="create_your_public_address">Vytvorte si verejnú adresu</string>
     <string name="creating_channel">Vytváram kanál</string>
@@ -308,7 +308,7 @@
     <string name="channel_full_name_field">Celý názov kanálu:</string>
     <string name="rcv_group_event_member_accepted">prijal %1$s</string>
     <string name="acknowledgement_errors">Chyby potvrdenia</string>
-    <string name="add_address_to_your_profile">Pridajte adresu na váš profil, aby ju vaše SimpleX kontakty mohli zdieľať s ostatnými ľudmi. Aktualizácia profilu bude odoslaná vašim kontaktom.</string>
+    <string name="add_address_to_your_profile">Pridajte adresu na váš profil, aby ju vaše VeilX kontakty mohli zdieľať s ostatnými ľudmi. Aktualizácia profilu bude odoslaná vašim kontaktom.</string>
     <string name="embed_any_webpage_can_show">Každá webová stránka môže zobraziť náhľad.</string>
     <string name="full_backup">Zálohovať dáta aplikácie</string>
     <string name="v5_6_app_data_migration">Migrácia dát aplikácie</string>
@@ -1152,7 +1152,7 @@
     <string name="icon_descr_help">pomoc</string>
     <string name="settings_section_title_help">Pomoc</string>
     <string name="help_and_support">Pomoc a podpora</string>
-    <string name="email_invite_body">Ahoj!\nSpoj sa so mnou cez SimpleX Chat: %s</string>
+    <string name="email_invite_body">Ahoj!\nSpoj sa so mnou cez VeilX: %s</string>
     <string name="notification_preview_mode_hidden">Skryté</string>
     <string name="hide_notification">Skryť</string>
     <string name="hide_verb">Skryť</string>
@@ -1376,14 +1376,14 @@
     <string name="open_external_link_title">Otvoriť externý odkaz?</string>
     <string name="privacy_chat_list_open_full_web_link">Otvoriť celý odkaz</string>
     <string name="permissions_open_settings">Otvoriť nastavenia</string>
-    <string name="open_simplex_chat_to_accept_call">Otvorte SimpleX Chat na prijatie hovoru</string>
+    <string name="open_simplex_chat_to_accept_call">Otvorte VeilX na prijatie hovoru</string>
     <string name="privacy_chat_list_open_web_link_question">Otvoriť webový odkaz?</string>
     <string name="open_with_app">Otvoriť pomocou %s</string>
     <string name="or_scan_qr_code">Alebo naskenovať QR kód</string>
     <string name="or_paste_archive_link">Alebo vložiť odkaz archívu</string>
     <string name="file_error">Chyba súboru</string>
     <string name="if_you_cant_meet_in_person">Ak sa nemôžte stretnúť osobne, ukážte QR kód vo video hovore, alebo zdieľajte odkaz.</string>
-    <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">Ak ste dostali SimpleX Chat pozvánku, môžete ju otvoriť v prehliadači:</string>
+    <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">Ak ste dostali VeilX pozvánku, môžete ju otvoriť v prehliadači:</string>
     <string name="incorrect_code">Nesprávny bezpečnostný kód</string>
     <string name="theme_colors_section_title">Farby rozhrania</string>
     <string name="custom_time_unit_months">mesiacov</string>
@@ -1407,7 +1407,7 @@
     <string name="group_members_can_send_dms">Členovia môžu posielať priame správy.</string>
     <string name="group_members_can_send_disappearing">Členovia môžu posielať miznúce správy.</string>
     <string name="group_members_can_send_files">Členovia môžu posielať súbory a médiá.</string>
-    <string name="group_members_can_send_simplex_links">Členovia môžu posielať SimpleX odkazy.</string>
+    <string name="group_members_can_send_simplex_links">Členovia môžu posielať VeilX odkazy.</string>
     <string name="group_members_can_send_voice">Členovia môžu posielať hlasové správy.</string>
     <string name="note_folder_local_display_name">Súkromné poznámky</string>
     <string name="image_descr_qr_code">QR kód</string>
@@ -1421,7 +1421,7 @@
     <string name="smp_servers_save">Uložiť servery</string>
     <string name="smp_save_servers_question">Uložiť servery?</string>
     <string name="save_settings_question">Uložiť nastavenia?</string>
-    <string name="save_auto_accept_settings">Uložiť nastavenia SimpleX adresy</string>
+    <string name="save_auto_accept_settings">Uložiť nastavenia VeilX adresy</string>
     <string name="save_simplex_name_question">Uložiť SimpleX meno?</string>
     <string name="save_welcome_message_question">Uložiť uvítaciu správu?</string>
     <string name="your_ICE_servers">Vaše ICE servery</string>

@@ -72,7 +72,7 @@ class AppLinkSchemeTest {
   fun windowsSchemeIsAUrlProtocolNamingItsProgId() {
     assertEquals(
       listOf(
-        RegistryValue(key = "Software\\Classes\\simplexchat", name = "", value = "URL:SimpleX Chat"),
+        RegistryValue(key = "Software\\Classes\\simplexchat", name = "", value = "URL:VeilX"),
         RegistryValue(key = "Software\\Classes\\simplexchat", name = "URL Protocol", value = ""),
         RegistryValue(key = "Software\\Classes\\simplexchat\\DefaultIcon", name = "", value = "\"$windowsExe\",0"),
         RegistryValue(key = appLinkCommandKey, name = "", value = "\"$windowsExe\" \"%1\""),
@@ -83,7 +83,7 @@ class AppLinkSchemeTest {
     )
     assertEquals(
       listOf(
-        RegistryValue(key = "Software\\Classes\\simplex", name = "", value = "URL:SimpleX Chat"),
+        RegistryValue(key = "Software\\Classes\\simplex", name = "", value = "URL:VeilX"),
         RegistryValue(key = "Software\\Classes\\simplex", name = "URL Protocol", value = ""),
         RegistryValue(key = "Software\\Classes\\simplex\\DefaultIcon", name = "", value = "\"$windowsExe\",0"),
         RegistryValue(key = connectionCommandKey, name = "", value = "\"$windowsExe\" \"%1\""),
@@ -98,7 +98,7 @@ class AppLinkSchemeTest {
   fun windowsProgIdOpensTheExe() {
     assertEquals(
       listOf(
-        RegistryValue(key = "Software\\Classes\\SimpleX.simplexchat", name = "", value = "URL:SimpleX Chat"),
+        RegistryValue(key = "Software\\Classes\\SimpleX.simplexchat", name = "", value = "URL:VeilX"),
         RegistryValue(key = "Software\\Classes\\SimpleX.simplexchat\\DefaultIcon", name = "", value = "\"$windowsExe\",0"),
         RegistryValue(key = "Software\\Classes\\SimpleX.simplexchat\\shell\\open\\command", name = "", value = "\"$windowsExe\" \"%1\""),
       ),
@@ -110,13 +110,13 @@ class AppLinkSchemeTest {
   fun windowsApplicationIsListedInDefaultAppsAfterItsCapabilities() {
     assertEquals(
       listOf(
-        RegistryValue(key = "Software\\chat.simplex.app\\Capabilities", name = "ApplicationName", value = "SimpleX Chat"),
+        RegistryValue(key = "Software\\chat.simplex.app\\Capabilities", name = "ApplicationName", value = "VeilX"),
         RegistryValue(
           key = "Software\\chat.simplex.app\\Capabilities",
           name = "ApplicationDescription",
           value = "Private and secure open-source messenger - no user IDs (not even random numbers)"
         ),
-        RegistryValue(key = "Software\\RegisteredApplications", name = "SimpleX Chat", value = "Software\\chat.simplex.app\\Capabilities"),
+        RegistryValue(key = "Software\\RegisteredApplications", name = "VeilX", value = "Software\\chat.simplex.app\\Capabilities"),
       ),
       windowsApplicationValues
     )
@@ -154,7 +154,7 @@ class AppLinkSchemeTest {
 
   @Test
   fun windowsRegistrationAnnouncesARepairedApplicationListing() {
-    val shell = FakeWindowsShell(user = registered().apply { remove("Software\\RegisteredApplications" to "SimpleX Chat") })
+    val shell = FakeWindowsShell(user = registered().apply { remove("Software\\RegisteredApplications" to "VeilX") })
     registerWindowsSchemes(windowsExe, shell)
     assertEquals(windowsApplicationValues, shell.writes, "only the application listing is rewritten")
     assertTrue(shell.notified, "Windows is told that associations changed")
@@ -333,7 +333,7 @@ class AppLinkSchemeTest {
       """
       |[Desktop Entry]
       |Type=Application
-      |Name=SimpleX Chat
+      |Name=VeilX
       |NoDisplay=true
       |Exec="/home/user/My Apps/simplex.AppImage" %u
       |MimeType=x-scheme-handler/simplexchat;x-scheme-handler/simplex;

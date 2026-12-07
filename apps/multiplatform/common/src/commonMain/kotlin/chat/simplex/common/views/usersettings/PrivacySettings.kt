@@ -73,7 +73,8 @@ fun PrivacySettingsView(
       SettingsPreferenceItem(
         painterResource(MR.images.ic_link),
         stringResource(MR.strings.sanitize_links_toggle),
-        chatModel.controller.appPrefs.privacySanitizeLinks
+        chatModel.controller.appPrefs.privacySanitizeLinks,
+        enabled = false
       )
       ExposedDropDownSettingRow(
         stringResource(MR.strings.privacy_contact_deletion),
@@ -677,7 +678,8 @@ fun SimplexLockView(
             }
           }
         } else {
-          setPerformLA(false)
+          // VeilX Lock can't be turned off
+          AlertManager.shared.showAlertMsg(generalGetString(MR.strings.veil_lock_required_title), generalGetString(MR.strings.veil_lock_cannot_disable))
         }
       }
       if (appPlatform == AppPlatform.ANDROID) {

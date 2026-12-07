@@ -39,6 +39,7 @@ import qualified Data.Version as V
 import qualified Network.HTTP.Types as Q
 import Numeric (showFFloat)
 import Simplex.Chat.Call
+import Simplex.Chat.Duress.Decoy (DecoyLine (..))
 import Simplex.Chat.Controller
 import Simplex.Chat.Help
 import Simplex.Chat.Library.Commands (maxImageSize, storeServiceErrorText)
@@ -172,6 +173,15 @@ chatResponseToView hu cfg@ChatConfig {logLevel, showReactions, showFullLinks, te
   CRReactionMembers u memberReactions -> ttyUser u $ viewReactionMembers memberReactions
   CRBroadcastSent u mc s f t -> ttyUser u $ viewSentBroadcast mc s f ts tz t
   CRCmdOk u_ -> ttyUser' u_ ["ok"]
+  CRContactDuressDecoy u _ ls -> ttyUser u [plain $ show [(if decoySent then 1 else 0 :: Int, T.unpack decoyText) | DecoyLine {decoySent, decoyText} <- ls]]
+  CRContactDuressInfo u c DuressInfo {ownPhrasesSet, contactPhrasesSet, contactPhrasesChanged, contactAlert, chatProtected, chatLocked} ->
+    ttyUser
+      u
+      [ ttyContact' c <> ": duress",
+        "own phrases: " <> yesNo ownPhrasesSet <> ", contact phrases: " <> yesNo contactPhrasesSet <> ", changed: " <> yesNo contactPhrasesChanged,
+        "alert: " <> yesNo contactAlert <> ", protected: " <> yesNo chatProtected <> ", locked: " <> yesNo chatLocked
+      ]
+  CRDuressAlerts u ctIds -> ttyUser u [plain $ "duress alerts: " <> show ctIds]
   CRChatHelp section -> case section of
     HSMain -> chatHelpInfo
     HSFiles -> filesHelpInfo
@@ -462,6 +472,13 @@ chatEventToView hu ChatConfig {logLevel, showReactions, showReceipts, testView} 
   CEvtChatItemDeletedNotFound u Contact {localDisplayName = c} _ -> ttyUser u [ttyFrom $ c <> "> [deleted - original message not found]"]
   CEvtUserAcceptedGroupSent u _g _ -> ttyUser u [] -- [ttyGroup' g <> ": joining the group..."]
   CEvtContactDeletedByContact u c -> ttyUser u [ttyFullContact c <> " deleted contact with you"]
+  CEvtContactDuressSetup u c -> ttyUser u [ttyContact' c <> ": duress phrases received"]
+  CEvtContactDuressChanged u c -> ttyUser u [ttyContact' c <> ": new duress phrases, accept them in person"]
+  CEvtContactDuressRestored {} -> []
+  CEvtContactDuressNoWord u c -> ttyUser u [ttyContact' c <> ": unlock without a code word, answer with /_duress answer @" <> sShow (contactId' c) <> " real|fake"]
+  CEvtContactDuressAlert u c _ -> ttyUser u [ttyContact' c <> ": duress"]
+  CEvtDuressChatUnlocked u c -> ttyUser u [ttyContact' c <> ": chat unlocked"]
+  CEvtDuressChatLocked u c -> ttyUser u [ttyContact' c <> ": chat locked"]
   CEvtAcceptingContactRequest u c -> ttyUser u $ viewAcceptingContactRequest c
   CEvtAcceptingBusinessRequest u g -> ttyUser u $ viewAcceptingBusinessRequest g
   CEvtContactRequestAlreadyAccepted u c -> ttyUser u [ttyFullContact c <> ": sent you a duplicate contact request, but you are already connected, no action needed"]
@@ -3056,6 +3073,9 @@ connEntityLabel = \case
 
 ttyContact :: ContactName -> StyledString
 ttyContact = styled (colored Green) . viewName
+
+yesNo :: Bool -> StyledString
+yesNo b = if b then "yes" else "no"
 
 ttyContact' :: Contact -> StyledString
 ttyContact' Contact {localDisplayName = c} = ttyContact c

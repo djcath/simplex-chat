@@ -1472,6 +1472,88 @@ func apiVerifyGroupDomain(_ groupId: Int64) async throws -> (GroupInfo, String?)
     throw r.unexpected
 }
 
+func apiSetDuressPhrases(_ contactId: Int64, _ phrases: DuressPhrases) async throws {
+    try await sendCommandOkResp(.apiSetDuressPhrases(contactId: contactId, phrases: phrases))
+}
+
+func apiLockDuressChat(_ contactId: Int64) async throws {
+    try await sendCommandOkResp(.apiLockDuressChat(contactId: contactId))
+}
+
+// Synchronous, to lock before the chat is suspended when the app goes to the background.
+func apiLockAllDuressChatsSync() {
+    do {
+        try sendCommandOkRespSync(.apiLockAllDuressChats(userId: try currentUserId("apiLockAllDuressChats")))
+    } catch let error {
+        logger.error("apiLockAllDuressChats: \(responseError(error))")
+    }
+}
+
+func apiLockAllDuressChats() async {
+    do {
+        try await sendCommandOkResp(.apiLockAllDuressChats(userId: try currentUserId("apiLockAllDuressChats")))
+    } catch let error {
+        logger.error("apiLockAllDuressChats: \(responseError(error))")
+    }
+}
+
+func apiRequestDuressCheck(_ contactId: Int64) async throws {
+    try await sendCommandOkResp(.apiRequestDuressCheck(contactId: contactId))
+}
+
+func apiBurnDuressKey(_ contactId: Int64) async throws {
+    try await sendCommandOkResp(.apiBurnDuressKey(contactId: contactId))
+}
+
+func apiClearDuressAlert(_ contactId: Int64) async throws {
+    try await sendCommandOkResp(.apiClearDuressAlert(contactId: contactId))
+}
+
+func apiAcceptDuressSetup(_ contactId: Int64) async throws {
+    try await sendCommandOkResp(.apiAcceptDuressSetup(contactId: contactId))
+}
+
+func apiAnswerDuressUnlock(_ contactId: Int64, realHistory: Bool) async throws {
+    try await sendCommandOkResp(.apiAnswerDuressUnlock(contactId: contactId, realHistory: realHistory))
+}
+
+func apiGetDuressDecoy(_ contactId: Int64) async throws -> [DuressDecoyLine] {
+    let r: ChatResponse2 = try await chatSendCmd(.apiGetDuressDecoy(contactId: contactId))
+    if case let .contactDuressDecoy(_, _, decoyLines) = r { return decoyLines }
+    throw r.unexpected
+}
+
+func apiGetDuressInfo(_ contactId: Int64) async throws -> DuressInfo {
+    let r: ChatResponse2 = try await chatSendCmd(.apiGetDuressInfo(contactId: contactId))
+    if case let .contactDuressInfo(_, _, duressInfo) = r { return duressInfo }
+    throw r.unexpected
+}
+
+func apiGetDuressAlerts(_ userId: Int64) async throws -> Set<Int64> {
+    let r: ChatResponse2 = try await chatSendCmd(.apiGetDuressAlerts(userId: userId))
+    if case let .duressAlerts(_, contactIds) = r { return Set(contactIds) }
+    throw r.unexpected
+}
+
+func apiGetDuressAlertsSync(_ userId: Int64) throws -> Set<Int64> {
+    let r: ChatResponse2 = try chatSendCmdSync(.apiGetDuressAlerts(userId: userId))
+    if case let .duressAlerts(_, contactIds) = r { return Set(contactIds) }
+    throw r.unexpected
+}
+
+// The chat's preview, and the chat if it is open, after its history came back from the vault.
+func reloadDirectChat(_ contact: Contact) async {
+    do {
+        let (chat, _) = try await apiGetChat(chatId: contact.id, scope: nil, pagination: .last(count: 1))
+        await MainActor.run { ChatModel.shared.replaceChat(contact.id, chat) }
+        if await MainActor.run(body: { ChatModel.shared.chatId == contact.id }) {
+            await loadChat(chatId: contact.id, im: ItemsModel.shared)
+        }
+    } catch let error {
+        logger.error("reloadDirectChat: \(responseError(error))")
+    }
+}
+
 func apiSetContactPrefs(contactId: Int64, preferences: Preferences) async throws -> Contact? {
     let r: ChatResponse1 = try await chatSendCmd(.apiSetContactPrefs(contactId: contactId, preferences: preferences))
     if case let .contactPrefsUpdated(_, _, toContact) = r { return toContact }
@@ -2547,6 +2629,7 @@ func getUserChatData() throws {
     tm.activeFilter = nil
     tm.userTags = tags
     tm.updateChatTags(m.chats)
+    m.duressAlertContactIds = (try? apiGetDuressAlertsSync(try currentUserId("getUserChatData"))) ?? []
     loadBadgeState()
 }
 
@@ -2589,7 +2672,9 @@ private func getUserChatDataAsync(keepingChatId: String?) async throws {
         let chatItemTTL = try await getChatItemTTLAsync()
         let chats = try await apiGetChatsAsync()
         let tags = try await apiGetChatTagsAsync()
+        let duressAlerts = (try? await apiGetDuressAlerts(userId)) ?? []
         await MainActor.run {
+            m.duressAlertContactIds = duressAlerts
             m.userAddress = userAddress
             m.chatItemTTL = chatItemTTL
             m.updateChats(chats, keepingChatId: keepingChatId)
@@ -2605,6 +2690,7 @@ private func getUserChatDataAsync(keepingChatId: String?) async throws {
             tm.activeFilter = nil
             tm.userTags = []
             tm.presetTags = [:]
+            m.duressAlertContactIds = []
         }
     }
 }
@@ -2682,6 +2768,10 @@ func processReceivedMsg(_ res: ChatEvent) async {
         }
         if contact.directOrUsed {
             NtfManager.shared.notifyContactConnected(user, contact)
+            // a new contact: offer the guided code word setup
+            if active(user) && !contact.isBot && !contact.verified {
+                await MainActor.run { offerDuressSetup(contact) }
+            }
         }
     case let .contactConnecting(user, contact):
         if active(user) && contact.directOrUsed {
@@ -3112,6 +3202,52 @@ func processReceivedMsg(_ res: ChatEvent) async {
             await MainActor.run {
                 m.updateContactConnectionStats(contact, switchProgress.connectionStats)
             }
+        }
+    case .contactDuressSetup:
+        ()
+    case let .contactDuressChanged(user, contact):
+        if active(user) {
+            await MainActor.run {
+                showAlert(
+                    NSLocalizedString("New code words", comment: "alert title"),
+                    message: String.localizedStringWithFormat(NSLocalizedString("%@ set new code words. Accept them in their contact info only after checking with them in person.", comment: "alert message"), contact.displayName)
+                )
+            }
+        }
+    case let .contactDuressAlert(user, contact, _):
+        if active(user) {
+            await MainActor.run { _ = m.duressAlertContactIds.insert(contact.contactId) }
+            // the chat now shows the contact's made-up history
+            await reloadDirectChat(contact)
+            await MainActor.run { showDuressAlert(contact) }
+        }
+    case let .contactDuressNoWord(user, contact):
+        if active(user) {
+            await MainActor.run { showDuressDecisionAlert(contact) }
+        }
+    case let .contactDuressRestored(user, contact):
+        if active(user) {
+            await reloadDirectChat(contact)
+        }
+    case let .duressChatUnlocked(user, contact):
+        DuressLock.shared.unlocked()
+        // an unlock answered while the chat is not in front is locked again at once
+        let inFront = await MainActor.run { m.chatId == contact.id && UIApplication.shared.applicationState == .active }
+        if active(user) && inFront {
+            await reloadDirectChat(contact)
+        } else {
+            do {
+                try await apiLockDuressChat(contact.contactId)
+            } catch let error {
+                logger.error("apiLockDuressChat: \(responseError(error))")
+            }
+        }
+    case let .duressChatLocked(user, contact):
+        // the chat console and the notifications may show the chat's messages
+        await TerminalItems.shared.clear()
+        await NtfManager.shared.removeNotifications(chatId: contact.id)
+        if active(user) {
+            await MainActor.run { m.clearChat(.direct(contact: contact)) }
         }
     case let .groupMemberSwitch(user, groupInfo, member, switchProgress):
         if active(user) {

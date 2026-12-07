@@ -263,7 +263,7 @@ jobs:
         working-directory: apps/multiplatform
         run: |
           printf 'application_id.suffix=.debug\napp.name=SimpleX Debug\n' > local.properties
-          ./gradlew --no-daemon --console=plain -Psimplex.assets.dir=../../assets -Pandroid.injected.build.abi=armeabi-v7a :android:assembleFossDebug
+          ./gradlew --no-daemon --console=plain -Psimplex.assets.dir=../../assets -Pandroid.injected.build.abi=armeabi-v7a -Pandroid.injected.testOnly=false :android:assembleFossDebug
           mkdir -p "$RUNNER_TEMP/apk"
           ls -la android/build/intermediates/apk/foss/debug
           cp "android/build/intermediates/apk/foss/debug/$APK32" "$RUNNER_TEMP/apk"
@@ -348,7 +348,7 @@ jobs:
         if: ${{ !cancelled() && steps.core.outcome == 'success' }}
         working-directory: apps/multiplatform
         run: |
-          ./gradlew --no-daemon --console=plain -Psimplex.assets.dir=../../assets -Pandroid.injected.build.abi=arm64-v8a :android:assembleFossDebug
+          ./gradlew --no-daemon --console=plain -Psimplex.assets.dir=../../assets -Pandroid.injected.build.abi=arm64-v8a -Pandroid.injected.testOnly=false :android:assembleFossDebug
           mkdir -p "$RUNNER_TEMP/apk"
           cp "android/build/intermediates/apk/foss/debug/$APK" "$RUNNER_TEMP/apk"
           ls -la "$RUNNER_TEMP/apk"

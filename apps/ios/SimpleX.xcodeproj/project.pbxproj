@@ -102,6 +102,7 @@
 		5CB9250D27A9432000ACCCDD /* ChatListNavLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB9250C27A9432000ACCCDD /* ChatListNavLink.swift */; };
 		5CBD285C29575B8E00EC2CF4 /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBD285B29575B8E00EC2CF4 /* WhatsNewView.swift */; };
 		5CBE6C12294487F7002D9531 /* VerifyCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBE6C11294487F7002D9531 /* VerifyCodeView.swift */; };
+		D0E55A000000000000000001 /* DuressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E55A000000000000000002 /* DuressView.swift */; };
 		5CBE6C142944CC12002D9531 /* ScanCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBE6C132944CC12002D9531 /* ScanCodeView.swift */; };
 		5CC036E029C488D500C0EF20 /* HiddenProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC036DF29C488D500C0EF20 /* HiddenProfileView.swift */; };
 		5CC1C99227A6C7F5000D9FF6 /* QRCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC1C99127A6C7F5000D9FF6 /* QRCode.swift */; };
@@ -273,6 +274,7 @@
 		4E57A1E70000000000000006 /* NameAlertsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E57A1E70000000000000005 /* NameAlertsTests.swift */; };
 		4E57A1E70000000000000023 /* ModerationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E57A1E70000000000000022 /* ModerationTests.swift */; };
 		4E57A1E70000000000000014 /* ChatItemUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E57A1E70000000000000013 /* ChatItemUpdateTests.swift */; };
+		D0E55A000000000000000003 /* DuressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E55A000000000000000004 /* DuressTests.swift */; };
 		4E57A1E70000000000000016 /* MessagePriorityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E57A1E70000000000000015 /* MessagePriorityTests.swift */; };
 		4E57A1E70000000000000019 /* FileUploadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E57A1E70000000000000018 /* FileUploadTests.swift */; };
 		4E57A1E7000000000000001A /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CDCAD472818589900503DA2 /* NotificationService.swift */; };
@@ -523,6 +525,7 @@
 		5CBD2859295711D700EC2CF4 /* ImageUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageUtils.swift; sourceTree = "<group>"; };
 		5CBD285B29575B8E00EC2CF4 /* WhatsNewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewView.swift; sourceTree = "<group>"; };
 		5CBE6C11294487F7002D9531 /* VerifyCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyCodeView.swift; sourceTree = "<group>"; };
+		D0E55A000000000000000002 /* DuressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuressView.swift; sourceTree = "<group>"; };
 		5CBE6C132944CC12002D9531 /* ScanCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanCodeView.swift; sourceTree = "<group>"; };
 		5CC036DF29C488D500C0EF20 /* HiddenProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenProfileView.swift; sourceTree = "<group>"; };
 		5CC1C99127A6C7F5000D9FF6 /* QRCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCode.swift; sourceTree = "<group>"; };
@@ -693,6 +696,7 @@
 		4E57A1E70000000000000005 /* NameAlertsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameAlertsTests.swift; sourceTree = "<group>"; };
 		4E57A1E70000000000000022 /* ModerationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModerationTests.swift; sourceTree = "<group>"; };
 		4E57A1E70000000000000013 /* ChatItemUpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatItemUpdateTests.swift; sourceTree = "<group>"; };
+		D0E55A000000000000000004 /* DuressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuressTests.swift; sourceTree = "<group>"; };
 		4E57A1E70000000000000015 /* MessagePriorityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagePriorityTests.swift; sourceTree = "<group>"; };
 		4E57A1E70000000000000018 /* FileUploadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileUploadTests.swift; sourceTree = "<group>"; };
 		6D4F1C2A9B3E000000000001 /* MarkdownFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownFileTests.swift; sourceTree = "<group>"; };
@@ -891,6 +895,7 @@
 				5CE4407127ADB1D0007B033A /* Emoji.swift */,
 				5CADE79B292131E900072E13 /* ContactPreferencesView.swift */,
 				5CBE6C11294487F7002D9531 /* VerifyCodeView.swift */,
+				D0E55A000000000000000002 /* DuressView.swift */,
 				5CBE6C132944CC12002D9531 /* ScanCodeView.swift */,
 				64C06EB42A0A4A7C00792D4D /* ChatItemInfoView.swift */,
 				648679AA2BC96A74006456E7 /* ChatItemForwardingView.swift */,
@@ -1053,6 +1058,7 @@
 				4E57A1E70000000000000005 /* NameAlertsTests.swift */,
 				4E57A1E70000000000000022 /* ModerationTests.swift */,
 				4E57A1E70000000000000013 /* ChatItemUpdateTests.swift */,
+				D0E55A000000000000000004 /* DuressTests.swift */,
 				4E57A1E70000000000000015 /* MessagePriorityTests.swift */,
 				4E57A1E70000000000000018 /* FileUploadTests.swift */,
 				6D4F1C2A9B3E000000000001 /* MarkdownFileTests.swift */,
@@ -1761,6 +1767,7 @@
 				5CB634AF29E4BB7D0066AD6B /* SetAppPasscodeView.swift in Sources */,
 				5C10D88828EED12E00E58BF0 /* ContactConnectionInfo.swift in Sources */,
 				5CBE6C12294487F7002D9531 /* VerifyCodeView.swift in Sources */,
+				D0E55A000000000000000001 /* DuressView.swift in Sources */,
 				64A779FC2DC1040000FDEF2F /* SecondaryChatView.swift in Sources */,
 				3CDBCF4227FAE51000354CDD /* ComposeLinkView.swift in Sources */,
 				648679AB2BC96A74006456E7 /* ChatItemForwardingView.swift in Sources */,
@@ -1947,6 +1954,7 @@
 				4E57A1E70000000000000006 /* NameAlertsTests.swift in Sources */,
 				4E57A1E70000000000000023 /* ModerationTests.swift in Sources */,
 				4E57A1E70000000000000014 /* ChatItemUpdateTests.swift in Sources */,
+				D0E55A000000000000000003 /* DuressTests.swift in Sources */,
 				4E57A1E70000000000000016 /* MessagePriorityTests.swift in Sources */,
 				4E57A1E70000000000000019 /* FileUploadTests.swift in Sources */,
 				6D4F1C2A9B3E000000000002 /* MarkdownFileTests.swift in Sources */,

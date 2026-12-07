@@ -33,7 +33,10 @@ fun SetupDatabasePassphrase(m: ChatModel) {
   val newKey = rememberSaveable { mutableStateOf("") }
   val confirmNewKey = rememberSaveable { mutableStateOf("") }
   fun nextStep() {
-    if (appPlatform.isAndroid || chatModel.currentUser.value != null) {
+    if (m.veilPassphraseUpgrade.value) {
+      m.veilPassphraseUpgrade.value = false
+      m.controller.appPrefs.onboardingStage.set(OnboardingStage.OnboardingComplete)
+    } else if (appPlatform.isAndroid || chatModel.currentUser.value != null) {
       m.controller.appPrefs.onboardingStage.set(OnboardingStage.Step3_ChooseServerOperators)
     } else {
       m.controller.appPrefs.onboardingStage.set(OnboardingStage.LinkAMobile)
@@ -50,15 +53,14 @@ fun SetupDatabasePassphrase(m: ChatModel) {
           // Stop chat if it's started before doing anything
           stopChatAsync(m)
         }
-        prefs.storeDBPassphrase.set(false)
-
         val newKeyValue = newKey.value
         val success = encryptDatabase(
           currentKey = currentKey,
           newKey = newKey,
           confirmNewKey = confirmNewKey,
           initialRandomDBPassphrase = mutableStateOf(true),
-          useKeychain = mutableStateOf(false),
+          // VeilX: the passphrase is kept in the device keystore, so the app starts and notifies without it
+          useKeychain = mutableStateOf(true),
           storedKey = mutableStateOf(true),
           progressIndicator = progressIndicator,
           migration = false
@@ -66,9 +68,6 @@ fun SetupDatabasePassphrase(m: ChatModel) {
         if (success) {
           startChat(newKeyValue)
           nextStep()
-        } else {
-          // Rollback in case of it is finished with error in order to allow to repeat the process again
-          prefs.storeDBPassphrase.set(true)
         }
       }
     },
@@ -125,7 +124,7 @@ private fun SetupDatabasePassphraseLayout(
 
         Column(Modifier.width(600.dp), horizontalAlignment = Alignment.CenterHorizontally) {
           val textStyle = MaterialTheme.typography.body1.copy(color = MaterialTheme.colors.secondary)
-          ReadableText(MR.strings.you_have_to_enter_passphrase_every_time, TextAlign.Center, padding = PaddingValues(), style = textStyle )
+          ReadableText(MR.strings.veil_passphrase_setup_desc, TextAlign.Center, padding = PaddingValues(), style = textStyle )
           Spacer(Modifier.height(DEFAULT_PADDING))
           ReadableText(MR.strings.impossible_to_recover_passphrase, TextAlign.Center, padding = PaddingValues(), style = textStyle)
           Spacer(Modifier.height(DEFAULT_PADDING))
@@ -178,12 +177,6 @@ private fun SetupDatabasePassphraseLayout(
 
         Column(Modifier.widthIn(max = if (appPlatform.isAndroid) 450.dp else 1000.dp), horizontalAlignment = Alignment.CenterHorizontally) {
           SetPassphraseButton(disabled, onClickUpdate)
-          SkipButton(progressIndicator.value) {
-            randomPassphraseAlert {
-              chatModel.desktopOnboardingRandomPassword.value = true
-              nextStep()
-            }
-          }
         }
       }
     }

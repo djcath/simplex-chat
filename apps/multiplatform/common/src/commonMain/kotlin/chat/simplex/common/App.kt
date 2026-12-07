@@ -30,6 +30,9 @@ import chat.simplex.common.views.call.*
 import chat.simplex.common.views.chat.ChatView
 import chat.simplex.common.views.chatlist.*
 import chat.simplex.common.views.database.DatabaseErrorView
+import chat.simplex.common.views.chat.lockDuressChatsOnLeave
+import chat.simplex.common.views.chat.lockDuressChatsWhenIdle
+import chat.simplex.common.views.chat.recordDuressActivity
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.helpers.ModalManager.Companion.fromEndToStartTransition
 import chat.simplex.common.views.helpers.ModalManager.Companion.fromStartToEndTransition
@@ -64,7 +67,7 @@ fun AppScreen() {
       // Such a strange layout is needed because the main content should be covered by solid color in order to hide overflow
       // of some elements that may have negative offset (so, can't use Row {}).
       // To check: go to developer settings of Android, choose Display cutout -> Punch hole, and rotate the phone to landscape, open any chat
-      Box {
+      Box(Modifier.recordDuressActivity()) {
         val fullscreenGallery = remember { chatModel.fullscreenGalleryVisible }
         Box(Modifier.padding(start = paddingStart + cutoutMax, end = paddingEnd + cutoutMax).consumeWindowInsets(PaddingValues(start = paddingStartUntouched, end = paddingEndUntouched))) {
           Box(Modifier.drawBehind {
@@ -103,6 +106,15 @@ fun MainScreen() {
     ) {
       AppLock.showLANotice(ChatModel.controller.appPrefs.laNoticeShown) }
   }
+  // VeilX: a database passphrase and VeilX Lock are required
+  LaunchedEffect(chatModel.chatRunning.value) {
+    val stage = chatModel.controller.appPrefs.onboardingStage
+    if (chatModel.chatRunning.value == true && stage.get() == OnboardingStage.OnboardingComplete && chatModel.controller.appPrefs.initialRandomDBPassphrase.get()) {
+      chatModel.veilPassphraseUpgrade.value = true
+      stage.set(OnboardingStage.Step2_5_SetupDatabasePassphrase)
+    }
+  }
+  LaunchedEffect(Unit) { AppLock.requireLock() }
   LaunchedEffect(chatModel.showAdvertiseLAUnavailableAlert.value) {
     if (chatModel.showAdvertiseLAUnavailableAlert.value) {
       laUnavailableInstructionAlert()
@@ -261,6 +273,8 @@ fun MainScreen() {
         showInitializationView = true
       }
     }
+    LaunchedEffect(Unit) { lockDuressChatsOnLeave() }
+    LaunchedEffect(Unit) { lockDuressChatsWhenIdle() }
   }
 
   DisposableEffectOnRotate {

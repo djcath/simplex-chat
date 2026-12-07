@@ -56,10 +56,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
-| `App.kt` | PC1 through PC32 | High | Root composable — navigation scaffold for all features |
-| `AppLock.kt` | PC22 | Medium | App lock state and authorization lifecycle |
-| `model/ChatModel.kt` | PC1 through PC35 | High | Central state object — every feature reads or writes here |
-| `model/SimpleXAPI.kt` | PC1 through PC35 | High | FFI bridge to Haskell core — all commands and responses |
+| `App.kt` | PC1 through PC32, PC36 | High | Root composable — navigation scaffold for all features |
+| `AppLock.kt` | PC22, PC36 | Medium | App lock state and authorization lifecycle |
+| `model/ChatModel.kt` | PC1 through PC36 | High | Central state object — every feature reads or writes here |
+| `model/SimpleXAPI.kt` | PC1 through PC36 | High | FFI bridge to Haskell core — all commands and responses |
 | `model/CryptoFile.kt` | PC10, PC23 | Medium | Encrypted file read/write helpers |
 | `platform/Core.kt` | PC1 through PC32 | High | Native FFI declarations (`chatMigrateInit`, `chatSendCmd`, etc.) — all API traffic |
 | `platform/AppCommon.kt` | PC1 through PC32 | Medium | Shared app initialization logic |
@@ -95,10 +95,10 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
-| `views/chatlist/ChatListView.kt` | PC1, PC28 | High | Main screen — chat list rendering and search |
+| `views/chatlist/ChatListView.kt` | PC1, PC28, PC36 | High | Main screen — chat list rendering and search |
 | `views/chatlist/GetStakeBanner.kt` | PC1 | Low | Crowdfunding banner and shared banner card chrome |
 | `views/chatlist/ChatListNavLinkView.kt` | PC1, PC2, PC3, PC28, PC34, PC35 | Medium | Navigation from chat list item to chat; chat menus with Archive and Delete and block |
-| `views/chatlist/ChatPreviewView.kt` | PC1, PC2, PC3, PC11 | Medium | Chat row preview rendering |
+| `views/chatlist/ChatPreviewView.kt` | PC1, PC2, PC3, PC11, PC36 | Medium | Chat row preview rendering |
 | `views/chatlist/TagListView.kt` | PC28, PC35 | Medium | Chat tag filter UI; list sheet with the Favorites row |
 | `views/chatlist/UserPicker.kt` | PC19, PC21 | Medium | Multi-profile switcher overlay |
 | `views/chatlist/ShareListView.kt` | PC10 | Low | Share target list |
@@ -121,8 +121,9 @@ Path prefix: `common/src/commonMain/kotlin/chat/simplex/common/`
 | `views/chat/ComposeImageView.kt` | PC10 | Low | Image attachment preview in compose area |
 | `views/chat/ContextItemView.kt` | PC6 | Low | Reply/edit quote preview |
 | `views/chat/SelectableChatItemToolbars.kt` | PC7, PC10 | Medium | Multi-select toolbar (delete, forward) |
-| `views/chat/ChatInfoView.kt` | PC2, PC13, PC20, PC32, PC34 | Medium | Contact details and verification; contact deletion, archive and Delete and block |
+| `views/chat/ChatInfoView.kt` | PC2, PC13, PC20, PC32, PC34, PC36 | Medium | Contact details and verification; contact deletion, archive and Delete and block |
 | `views/chat/ContactPreferences.kt` | PC2, PC8 | Medium | Per-contact feature preferences |
+| `views/chat/DuressView.kt` | PC36 | High | Duress code words: setup, state, alert actions, decoy view, lock on leaving a chat |
 | `views/chat/ChatItemInfoView.kt` | PC2, PC3 | Low | Message delivery detail |
 | `views/chat/ChatItemsLoader.kt` | PC2, PC3 | Medium | Pagination and message loading logic |
 | `views/chat/ChatItemsMerger.kt` | PC2, PC3, PC32 | Medium | Merges incremental message updates |
@@ -422,7 +423,7 @@ Path prefix: `common/src/desktopMain/kotlin/chat/simplex/common/`
 
 | Source File | Product Concepts Affected | Risk Level | Notes |
 |-------------|--------------------------|------------|-------|
-| `DesktopApp.kt` | PC1, PC2, PC3 | High | Desktop Compose window — window lifecycle, crash recovery |
+| `DesktopApp.kt` | PC1, PC2, PC3, PC36 | High | Desktop Compose window — window lifecycle, crash recovery |
 | `StoreWindowState.kt` | — | Low | Window position/size persistence |
 | `AppLinks.kt` | — | Medium | `simplexchat:` and `simplex:` links from launch arguments and macOS Apple Events |
 | `SingleInstance.kt` | — | Medium | Single-instance lock; forwards a second launch and its link to the running app |

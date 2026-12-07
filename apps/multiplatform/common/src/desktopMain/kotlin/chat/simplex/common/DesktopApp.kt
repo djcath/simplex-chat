@@ -18,12 +18,14 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.ui.theme.DEFAULT_START_MODAL_WIDTH
 import chat.simplex.common.ui.theme.SimpleXTheme
 import chat.simplex.common.views.TerminalView
+import chat.simplex.common.views.chat.lockAllDuressChats
 import chat.simplex.common.views.chat.item.addPinchListener
 import chat.simplex.common.views.helpers.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.awt.Frame
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
@@ -129,7 +131,7 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
       } else {
         false
       }
-    }, title = "SimpleX") {
+    }, title = "VeilX") {
 //      val hardwareAccelerationDisabled = remember { listOf(GraphicsApi.SOFTWARE_FAST, GraphicsApi.SOFTWARE_COMPAT, GraphicsApi.UNKNOWN).contains(window.renderApi) }
       simplexWindowState.window = window
       val parentUriHandler = LocalUriHandler.current
@@ -138,7 +140,7 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
       }
       if (simplexWindowState.openDialog.isAwaiting) {
         FileDialogChooser(
-          title = "SimpleX",
+          title = "VeilX",
           isLoad = true,
           params = simplexWindowState.openDialog.params,
           onResult = {
@@ -149,7 +151,7 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
 
       if (simplexWindowState.openMultipleDialog.isAwaiting) {
         FileDialogChooser(
-          title = "SimpleX",
+          title = "VeilX",
           isLoad = true,
           params = simplexWindowState.openMultipleDialog.params,
           onResult = {
@@ -160,7 +162,7 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
 
       if (simplexWindowState.saveDialog.isAwaiting) {
         FileDialogChooser(
-          title = "SimpleX",
+          title = "VeilX",
           isLoad = false,
           params = simplexWindowState.saveDialog.params,
           onResult = { simplexWindowState.saveDialog.onResult(it.firstOrNull()) }
@@ -194,6 +196,12 @@ private fun ApplicationScope.AppWindow(closedByError: MutableState<Boolean>) {
           // Trigger auth state check when delay ends (and if it ends)
           AppLock.recheckAuthState()
         }
+      }
+      // a duress session ends when the window is minimized or hidden to the tray
+      LaunchedEffect(Unit) {
+        snapshotFlow { windowState.isMinimized || !simplexWindowState.windowVisible.value }
+          .distinctUntilChanged()
+          .collect { hidden -> if (hidden) lockAllDuressChats() }
       }
       LaunchedEffect(Unit) {
         window.addWindowFocusListener(object: WindowFocusListener {

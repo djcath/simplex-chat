@@ -16,6 +16,7 @@ This document catalogs known gaps in the multiplatform codebase (Android and Des
 8. [Desktop: App Link Registration](#gap-08-desktop-app-link-registration)
 9. [Desktop: Emoji Picker Without Skin Tones and Localized Search](#gap-09-desktop-emoji-picker-without-skin-tones-and-localized-search)
 10. [Badges: Limits on Moving a Badge to a New Device or Profile](#gap-10-badges-limits-on-moving-a-badge-to-a-new-device-or-profile)
+11. [Duress Code Words: Desktop Screen Lock](#gap-11-duress-code-words-desktop-screen-lock)
 
 ---
 
@@ -377,3 +378,28 @@ A subscriber who moves the badge again before the previous key's credential expi
 1. Restore by a receipt code for Stripe and crypto purchases, shared with iOS.
 2. Announce a limited move on the first Restore.
 3. Before a Play plan change becomes possible, credit its new token without waiting for Restore.
+
+---
+
+## GAP-11: Duress Code Words: Desktop Screen Lock
+
+**Severity:** Low
+**Category:** Security
+**Platforms:** Desktop
+
+### Description
+
+On desktop, code-word chats lock on minimizing, hiding to the tray, inactivity and the panic gesture, but not on loss of window focus, which happens too often to lock on. Locking the computer's screen is therefore covered only by the inactivity lock.
+
+### Affected Locations
+
+- `common/src/desktopMain/kotlin/chat/simplex/common/DesktopApp.kt` -- window focus listener
+- `common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt` -- `lockDuressChatsWhenIdle`
+
+### Impact
+
+A computer whose screen was locked with a code-word chat open keeps that chat unlocked until the inactivity time passes.
+
+### Recommendation
+
+Lock on the operating system's screen-lock and sleep events (macOS `NSWorkspace` notifications, Windows `WTSRegisterSessionNotification`, the D-Bus `org.freedesktop.login1` `Lock` signal on Linux).

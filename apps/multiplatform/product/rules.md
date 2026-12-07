@@ -12,6 +12,7 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 4. [File Transfer (RULE-14 through RULE-15)](#4-file-transfer)
 5. [Notification Delivery (RULE-16 through RULE-17)](#5-notification-delivery)
 6. [Call Integrity (RULE-18)](#6-call-integrity)
+7. [Duress Code Words (RULE-19)](#7-duress-code-words)
 
 ---
 
@@ -251,3 +252,18 @@ This document specifies invariants enforced by the Android and Desktop (Kotlin/C
 - `common/src/commonMain/kotlin/chat/simplex/common/views/call/WebRTC.kt`
 - Android: `android/src/main/java/chat/simplex/app/CallService.kt`, `android/src/main/java/chat/simplex/app/views/call/CallActivity.kt`
 - Desktop: `common/src/desktopMain/kotlin/chat/simplex/common/views/call/CallView.desktop.kt`
+
+---
+
+## 7. Duress Code Words
+
+### RULE-19: The Owner's Device Never Learns the Outcome
+
+**Invariant:** The app MUST behave the same whether the user's unlock phrase was clear, duress, wrong or missing: it shows "chat unlocked" and whichever history the returned key opens. Only the contact's app shows an alert. Changed phrases from a contact MUST NOT apply until the user accepts them.
+
+**Enforcement:** The core decides on the contact's device (`answerDuressUnlock`); the owner's app only receives `DuressChatUnlocked`, the same event for every outcome. `ContactDuressAlert` reaches only the contact's app. Changed phrases wait in `peer_setup_pending` until `apiAcceptDuressSetup`.
+
+**Location:**
+- `common/src/commonMain/kotlin/chat/simplex/common/views/chat/DuressView.kt`
+- `common/src/commonMain/kotlin/chat/simplex/common/model/SimpleXAPI.kt` -- `processReceivedMsg` (`DuressChatUnlocked`, `ContactDuressAlert`)
+- `../../src/Simplex/Chat/Library/Duress.hs`

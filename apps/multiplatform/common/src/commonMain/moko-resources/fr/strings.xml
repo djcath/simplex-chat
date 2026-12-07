@@ -2,7 +2,7 @@
 <resources>
     <string name="thousand_abbreviation">k</string>
     <string name="connect_via_contact_link">Se connecter via l\'adresse du contact ?</string>
-    <string name="app_name" translatable="false">SimpleX</string>
+    <string name="app_name" translatable="false">VeilX</string>
     <string name="profile_will_be_sent_to_contact_sending_link">Votre profil va être envoyé au contact qui vous a envoyé ce lien.</string>
     <string name="you_will_join_group">Vous vous connecterez à tous les membres du groupe.</string>
     <string name="connect_via_group_link">Rejoindre le groupe ?</string>
@@ -12,9 +12,9 @@
     <string name="server_connected">connecté</string>
     <string name="display_name_connection_established">connexion établie</string>
     <string name="display_name_invited_to_connect">invité à se connecter</string>
-    <string name="simplex_link_invitation">Invitation unique SimpleX</string>
+    <string name="simplex_link_invitation">Invitation unique VeilX</string>
     <string name="simplex_link_connection">via %1$s</string>
-    <string name="simplex_link_mode">Liens SimpleX</string>
+    <string name="simplex_link_mode">Liens VeilX</string>
     <string name="simplex_link_mode_description">Description</string>
     <string name="error_deleting_contact">Erreur lors de la suppression du contact</string>
     <string name="error_joining_group">Erreur lors de la liaison avec le groupe</string>
@@ -27,9 +27,9 @@
     <string name="description_via_group_link">via le lien de groupe</string>
     <string name="description_via_contact_address_link">via le lien d\'adresse du contact</string>
     <string name="description_via_contact_address_link_incognito">mode incognito via le lien d\'adresse du contact</string>
-    <string name="simplex_link_group">Lien de groupe SimpleX</string>
+    <string name="simplex_link_group">Lien de groupe VeilX</string>
     <string name="simplex_link_mode_browser">Via navigateur</string>
-    <string name="simplex_link_mode_browser_warning">Ouvrir le lien dans le navigateur peut réduire la confidentialité et la sécurité de la connexion. Les liens SimpleX non fiables seront en rouge.</string>
+    <string name="simplex_link_mode_browser_warning">Ouvrir le lien dans le navigateur peut réduire la confidentialité et la sécurité de la connexion. Les liens VeilX non fiables seront en rouge.</string>
     <string name="network_error_desc">Vérifiez votre connexion réseau avec %1$s et réessayez.</string>
     <string name="error_receiving_file">Erreur lors de la réception du fichier</string>
     <string name="sender_may_have_deleted_the_connection_request">L\'expéditeur a supprimé la demande de connexion.</string>
@@ -37,7 +37,7 @@
     <string name="sending_files_not_yet_supported">l\'envoi de fichiers n\'est pas encore supporté</string>
     <string name="sender_you_pronoun">vous</string>
     <string name="description_via_group_link_incognito">mode incognito via le lien de groupe</string>
-    <string name="simplex_link_contact">Adresse de contact SimpleX</string>
+    <string name="simplex_link_contact">Adresse de contact VeilX</string>
     <string name="trying_to_connect_to_server_to_receive_messages">Tentative de connexion au serveur utilisé pour recevoir les messages de cette connexion.</string>
     <string name="receiving_files_not_yet_supported">la réception de fichiers n\'est pas encore supportée</string>
     <string name="connection_local_display_name">connexion %1$d</string>
@@ -83,7 +83,7 @@
     <string name="turn_off_battery_optimization"><![CDATA[<b>Autoriser le</b> dans la boîte de dialogue suivante pour recevoir des notifications instantanément.]]></string>
     <string name="error_smp_test_server_auth">Le serveur requiert une autorisation pour créer des files d\'attente, vérifiez le mot de passe.</string>
     <string name="periodic_notifications_desc">L\'application récupère périodiquement les nouveaux messages - elle utilise un peu votre batterie chaque jour. L\'application n\'utilise pas les notifications push - les données de votre appareil ne sont pas envoyées aux serveurs.</string>
-    <string name="to_preserve_privacy_simplex_has_background_service_instead_of_push_notifications_it_uses_a_few_pc_battery"><![CDATA[Pour protéger votre vie privée, <b>SimpleX fonctionne en arrière-plan</b> au lieu d\'utiliser les notifications push.]]></string>
+    <string name="to_preserve_privacy_simplex_has_background_service_instead_of_push_notifications_it_uses_a_few_pc_battery"><![CDATA[Pour protéger votre vie privée, <b>VeilX fonctionne en arrière-plan</b> au lieu d\'utiliser les notifications push.]]></string>
     <string name="hide_notification">Cacher</string>
     <string name="settings_notification_preview_mode_title">Aperçu affiché</string>
     <string name="notification_preview_mode_contact">Nom du contact</string>
@@ -91,15 +91,15 @@
     <string name="notification_preview_new_message">nouveau message</string>
     <string name="notification_new_contact_request">Nouvelle demande de contact</string>
     <string name="notification_contact_connected">Connecté</string>
-    <string name="la_notice_title_simplex_lock">Verrouillage SimpleX</string>
+    <string name="la_notice_title_simplex_lock">Verrouillage VeilX</string>
     <string name="la_notice_turn_on">Activer</string>
-    <string name="auth_simplex_lock_turned_on">Verrouillage SimpleX activé</string>
+    <string name="auth_simplex_lock_turned_on">Verrouillage VeilX activé</string>
     <string name="auth_you_will_be_required_to_authenticate_when_you_start_or_resume">Il vous sera demandé de vous authentifier lorsque vous démarrez ou reprenez l\'application après 30 secondes en arrière-plan.</string>
     <string name="auth_unlock">Déverrouiller</string>
-    <string name="auth_enable_simplex_lock">Activer le Verrouillage SimpleX</string>
-    <string name="auth_disable_simplex_lock">Désactiver le Verrouillage SimpleX</string>
+    <string name="auth_enable_simplex_lock">Activer le Verrouillage VeilX</string>
+    <string name="auth_disable_simplex_lock">Désactiver le Verrouillage VeilX</string>
     <string name="auth_unavailable">Authentification indisponible</string>
-    <string name="auth_device_authentication_is_disabled_turning_off">L\'authentification de l\'appareil est désactivée. Désactivation du Verrouillage SimpleX.</string>
+    <string name="auth_device_authentication_is_disabled_turning_off">L\'authentification de l\'appareil est désactivée. Désactivation du Verrouillage VeilX.</string>
     <string name="auth_open_chat_console">Ouvrir la console de messagerie</string>
     <string name="message_delivery_error_title">Erreur de distribution du message</string>
     <string name="message_delivery_error_desc">Il est fort probable que ce contact ait supprimé la connexion avec vous.</string>
@@ -117,11 +117,11 @@
     <string name="your_chats">Conversations</string>
     <string name="notification_preview_mode_message">Texte du message</string>
     <string name="notification_preview_mode_hidden">Caché</string>
-    <string name="la_notice_to_protect_your_information_turn_on_simplex_lock_you_will_be_prompted_to_complete_authentication_before_this_feature_is_enabled">Pour protéger vos informations, activez le Verrouillage SimpleX.\nUne authentification vous sera demandée avant que cette fonctionnalité ne soit activée.</string>
-    <string name="auth_device_authentication_is_not_enabled_you_can_turn_on_in_settings_once_enabled">L\'authentification de l\'appareil n\'est pas activée. Vous pouvez activer le Verrouillage SimpleX dans les Paramètres une fois l\'authentification de l\'appareil activée.</string>
+    <string name="la_notice_to_protect_your_information_turn_on_simplex_lock_you_will_be_prompted_to_complete_authentication_before_this_feature_is_enabled">Pour protéger vos informations, activez le Verrouillage VeilX.\nUne authentification vous sera demandée avant que cette fonctionnalité ne soit activée.</string>
+    <string name="auth_device_authentication_is_not_enabled_you_can_turn_on_in_settings_once_enabled">L\'authentification de l\'appareil n\'est pas activée. Vous pouvez activer le Verrouillage VeilX dans les Paramètres une fois l\'authentification de l\'appareil activée.</string>
     <string name="database_initialization_error_desc">La base de données ne fonctionne pas correctement. Appuyez ici pour en savoir plus.</string>
-    <string name="ntf_channel_calls">Appels SimpleX Chat</string>
-    <string name="ntf_channel_messages">Messages SimpleX Chat</string>
+    <string name="ntf_channel_calls">Appels VeilX</string>
+    <string name="ntf_channel_messages">Messages VeilX</string>
     <string name="settings_notifications_mode_title">Service de notification</string>
     <string name="notifications_mode_periodic">Lancer périodiquement</string>
     <string name="notifications_mode_off">Exécuter lorsque l’app est ouverte</string>
@@ -133,7 +133,7 @@
     <string name="settings_notification_preview_title">Aperçu de notification</string>
     <string name="database_initialization_error_title">Échec d’initialisation de la base de données</string>
     <string name="enter_passphrase_notification_desc">Pour recevoir des notifications, veuillez entrer la phrase secrète de la base de données</string>
-    <string name="simplex_service_notification_title">service SimpleX Chat</string>
+    <string name="simplex_service_notification_title">service VeilX</string>
     <string name="group_preview_join_as">Rejoindre en tant que %s</string>
     <string name="group_preview_you_are_invited">Vous êtes invité·e au groupe</string>
     <string name="chat_with_developers">Discuter avec les développeurs</string>
@@ -196,7 +196,7 @@
     <string name="to_start_a_new_chat_help_header">Pour démarrer une nouvelle conversation</string>
     <string name="chat_help_tap_button">Appuyez sur le bouton</string>
     <string name="to_connect_via_link_title">Pour se connecter via un lien</string>
-    <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">Si vous avez reçu un lien d\'invitation SimpleX Chat, vous pouvez l\'ouvrir dans votre navigateur :</string>
+    <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">Si vous avez reçu un lien d\'invitation VeilX, vous pouvez l\'ouvrir dans votre navigateur :</string>
     <string name="desktop_scan_QR_code_from_app_via_scan_QR_code"><![CDATA[💻 ordinateur : scannez le QR code affiché depuis l’application, via <b>Scanner le QR code</b>.]]></string>
     <string name="mobile_tap_open_in_mobile_app_then_tap_connect_in_app"><![CDATA[📱 mobile : appuyez sur <b>Ouvrir dans l\'application</b>, puis appuyez sur <b>se connecter</b> dans l\'app.]]></string>
     <string name="accept_contact_incognito_button">Accepter en incognito</string>
@@ -219,7 +219,7 @@
     <string name="image_descr_link_preview">image d\'aperçu du lien</string>
     <string name="icon_descr_cancel_link_preview">annuler l\'aperçu du lien</string>
     <string name="icon_descr_settings">Paramètres</string>
-    <string name="icon_descr_address">Adresse SimpleX</string>
+    <string name="icon_descr_address">Adresse VeilX</string>
     <string name="icon_descr_help">aide</string>
     <string name="icon_descr_simplex_team">Équipe SimpleX</string>
     <string name="icon_descr_more_button">Plus</string>
@@ -252,7 +252,7 @@
     <string name="contact_wants_to_connect_with_you">veut établir une connexion !</string>
     <string name="icon_descr_profile_image_placeholder">image de profil (placeholder)</string>
     <string name="image_descr_qr_code">QR Code</string>
-    <string name="image_descr_simplex_logo">Logo SimpleX</string>
+    <string name="image_descr_simplex_logo">Logo VeilX</string>
     <string name="icon_descr_email">E-mail</string>
     <string name="connect_button">Se connecter</string>
     <string name="notifications_mode_off_desc">L\'application peut recevoir des notifications uniquement lorsqu\'elle est en cours d\'exécution, aucun service d\'arrière-plan ne sera lancé.</string>
@@ -272,7 +272,7 @@
     <string name="voice_message">Message vocal</string>
     <string name="toast_permission_denied">Autorisation refusée !</string>
     <string name="use_camera_button">Appareil\nphoto</string>
-    <string name="thank_you_for_installing_simplex">Merci d\'avoir installé SimpleX Chat !</string>
+    <string name="thank_you_for_installing_simplex">Merci d\'avoir installé VeilX !</string>
     <string name="you_can_connect_to_simplex_chat_founder"><![CDATA[Vous pouvez <font color="#0088ff">vous connecter aux développeurs de SimpleX Chat pour leur poser des questions et recevoir des réponses :</font>.]]></string>
     <string name="above_then_preposition_continuation">ci-dessus, puis :</string>
     <string name="if_you_choose_to_reject_the_sender_will_not_be_notified">Si vous choisissez de la rejeter, l\'expéditeur·rice NE sera PAS notifié·e.</string>
@@ -299,7 +299,7 @@
     <string name="network_enable_socks_info">Accéder aux serveurs via un proxy SOCKS sur le port %d ? Le proxy doit être démarré avant d\'activer cette option.</string>
     <string name="network_use_onion_hosts">Utiliser les hôtes .onions</string>
     <string name="your_settings">Vos paramètres</string>
-    <string name="chat_lock">Verrouillage SimpleX</string>
+    <string name="chat_lock">Verrouillage VeilX</string>
     <string name="chat_console">Console de la messagerie</string>
     <string name="smp_servers_test_servers">Tester les serveurs</string>
     <string name="smp_servers_save">Enregistrer les serveurs</string>
@@ -332,7 +332,7 @@
     <string name="your_profile_is_stored_on_your_device">Votre profil, vos contacts et les messages reçus sont stockés sur votre appareil.</string>
     <string name="profile_is_only_shared_with_your_contacts">Le profil n\'est partagé qu\'avec vos contacts.</string>
     <string name="display_name_cannot_contain_whitespace">Le nom d\'affichage ne peut pas contenir d\'espace.</string>
-    <string name="about_simplex">À propos de SimpleX</string>
+    <string name="about_simplex">À propos de VeilX</string>
     <string name="you_can_use_markdown_to_format_messages__prompt">Vous pouvez utiliser le format markdown pour mettre en forme les messages :</string>
     <string name="bold_text">gras</string>
     <string name="italic_text">italique</string>
@@ -350,7 +350,7 @@
     <string name="onboarding_notifications_mode_periodic">Périodique</string>
     <string name="onboarding_notifications_mode_service">Instantanée</string>
     <string name="onboarding_notifications_mode_off_desc"><![CDATA[<b>Économie de batterie</b>. Vous recevrez des notifications uniquement lorsque l\'application est en cours d\'exécution (PAS de service d\'arrière-plan)]]></string>
-    <string name="about_simplex_chat">À propos de SimpleX Chat</string>
+    <string name="about_simplex_chat">À propos de VeilX</string>
     <string name="how_to_use_simplex_chat">Comment l\'utiliser</string>
     <string name="markdown_help">Aide Markdown</string>
     <string name="save_servers_button">Enregistrer</string>
@@ -363,7 +363,7 @@
     <string name="callstate_starting">lancement…</string>
     <string name="is_verified">%s est vérifié·e</string>
     <string name="is_not_verified">%s n\'est pas vérifié·e</string>
-    <string name="your_simplex_contact_address">Votre adresse SimpleX</string>
+    <string name="your_simplex_contact_address">Votre adresse VeilX</string>
     <string name="database_passphrase_and_export">Phrase secrète et exportation de la base de données</string>
     <string name="chat_with_the_founder">Envoyez vos questions et idées</string>
     <string name="send_us_an_email">Envoyez nous un e-mail</string>
@@ -532,7 +532,7 @@
     <string name="webrtc_ice_servers">Serveurs WebRTC ICE</string>
     <string name="relay_server_protects_ip">Le serveur relais protège votre adresse IP, mais il peut observer la durée de l\'appel.</string>
     <string name="relay_server_if_necessary">Le serveur relais n\'est utilisé que si nécessaire. Un tiers peut observer votre adresse IP.</string>
-    <string name="open_simplex_chat_to_accept_call">Ouvrez SimpleX Chat pour accepter l\'appel</string>
+    <string name="open_simplex_chat_to_accept_call">Ouvrez VeilX pour accepter l\'appel</string>
     <string name="status_no_e2e_encryption">sans chiffrement de bout en bout</string>
     <string name="status_contact_has_e2e_encryption">Ce contact a le chiffrement de bout en bout</string>
     <string name="status_contact_has_no_e2e_encryption">Ce contact n\'a pas le chiffrement de bout en bout</string>
@@ -979,8 +979,8 @@
     <string name="network_socks_proxy_settings">Paramètres de proxy SOCKS</string>
     <string name="network_socks_toggle_use_socks_proxy">Utiliser un proxy SOCKS</string>
     <string name="disable_onion_hosts_when_not_supported"><![CDATA[Définissez <i>Utiliser les hôtes .onion</i> sur Non si le proxy SOCKS ne les prend pas en charge.]]></string>
-    <string name="la_lock_mode">Mode de Verrouillage SimpleX</string>
-    <string name="lock_not_enabled">Le Verrouillage SimpleX n\'est pas activé !</string>
+    <string name="la_lock_mode">Mode de Verrouillage VeilX</string>
+    <string name="lock_not_enabled">Le Verrouillage VeilX n\'est pas activé !</string>
     <string name="la_lock_mode_system">Authentification du système</string>
     <string name="la_authenticate">Authentification</string>
     <string name="la_auth_failed">Échec de l’authentification</string>
@@ -1035,7 +1035,7 @@
     <string name="la_could_not_be_verified">Vous n\'avez pas pu être vérifié·e ; veuillez réessayer.</string>
     <string name="alert_text_decryption_error_n_messages_failed_to_decrypt">%1$d messages n\'ont pas pu être déchiffrés.</string>
     <string name="alert_text_decryption_error_too_many_skipped">%1$d messages ignorés.</string>
-    <string name="you_can_turn_on_lock">Vous pouvez activer le Verrouillage SimpleX dans les Paramètres.</string>
+    <string name="you_can_turn_on_lock">Vous pouvez activer le Verrouillage VeilX dans les Paramètres.</string>
     <string name="v5_0_polish_interface_descr">Merci aux utilisateurs - contribuez via Weblate !</string>
     <string name="v5_0_large_files_support">Vidéos et fichiers jusqu\'à 1Go</string>
     <string name="v5_0_app_passcode">Code d\'accès à l\'app</string>
@@ -1043,19 +1043,19 @@
     <string name="v5_0_polish_interface">Interface en polonais</string>
     <string name="v5_0_app_passcode_descr">Il permet de remplacer l\'authentification du système.</string>
     <string name="opening_database">Ouverture de la base de données…</string>
-    <string name="learn_more_about_address">À propos de l\'adresse SimpleX</string>
+    <string name="learn_more_about_address">À propos de l\'adresse VeilX</string>
     <string name="learn_more">En savoir plus</string>
     <string name="you_wont_lose_your_contacts_if_delete_address">Vous ne perdrez pas vos contacts si vous supprimez votre adresse ultérieurement.</string>
-    <string name="simplex_address">Adresse SimpleX</string>
+    <string name="simplex_address">Adresse VeilX</string>
     <string name="theme_colors_section_title">Couleurs de l\'interface</string>
     <string name="your_contacts_will_remain_connected">Vos contacts resteront connectés.</string>
-    <string name="share_address_with_contacts_question">Partager l\'adresse avec les contacts SimpleX ?</string>
-    <string name="share_with_contacts">Partager avec les contacts SimpleX</string>
+    <string name="share_address_with_contacts_question">Partager l\'adresse avec les contacts VeilX ?</string>
+    <string name="share_with_contacts">Partager avec les contacts VeilX</string>
     <string name="enter_welcome_message_optional">Entrez un message de bienvenue… (facultatif)</string>
     <string name="stop_sharing">Cesser le partage</string>
     <string name="stop_sharing_address">Cesser le partage d\'adresse ?</string>
     <string name="invite_friends">Inviter des amis</string>
-    <string name="email_invite_subject">Discutons sur SimpleX Chat</string>
+    <string name="email_invite_subject">Discutons sur VeilX</string>
     <string name="save_settings_question">Enregistrer les paramètres ?</string>
     <string name="address_section_title">Adresse</string>
     <string name="share_address">Partager l\'adresse…</string>
@@ -1067,29 +1067,29 @@
     <string name="import_theme">Importer un thème</string>
     <string name="import_theme_error">Erreur lors de l\'importation d\'un thème</string>
     <string name="color_secondary">Secondaire</string>
-    <string name="theme_simplex">SimpleX</string>
+    <string name="theme_simplex">VeilX</string>
     <string name="color_sent_message">Message envoyé</string>
     <string name="color_title">Titre</string>
     <string name="one_time_link_short">Lien à usage unique</string>
     <string name="color_primary_variant">Accentuation supplémentaire</string>
-    <string name="add_address_to_your_profile">Ajoutez votre adresse à votre profil afin que vos contacts SimpleX puissent la partager avec d\'autres personnes. La mise à jour du profil sera envoyée à vos contacts SimpleX.</string>
+    <string name="add_address_to_your_profile">Ajoutez votre adresse à votre profil afin que vos contacts VeilX puissent la partager avec d\'autres personnes. La mise à jour du profil sera envoyée à vos contacts VeilX.</string>
     <string name="color_secondary_variant">Secondaire supplémentaire</string>
     <string name="all_your_contacts_will_remain_connected_update_sent">Tous vos contacts resteront connectés. La mise à jour du profil sera envoyée à vos contacts.</string>
     <string name="auto_accept_contact">Acceptation automatique</string>
-    <string name="create_simplex_address">Créer une adresse SimpleX</string>
+    <string name="create_simplex_address">Créer une adresse VeilX</string>
     <string name="customize_theme_title">Personnaliser le thème</string>
     <string name="continue_to_next_step">Continuer</string>
     <string name="error_setting_address">Erreur lors du réglage de l\'adresse</string>
     <string name="enter_welcome_message">Entrez un message de bienvenue…</string>
-    <string name="email_invite_body">Salut !\nConnectez-vous avec moi via SimpleX Chat : %s</string>
+    <string name="email_invite_body">Salut !\nConnectez-vous avec moi via VeilX : %s</string>
     <string name="if_you_cant_meet_in_person">Si vous ne pouvez pas vous rencontrer en personne, montrez le code QR lors d\'un appel vidéo ou partagez le lien.</string>
     <string name="auth_open_chat_profiles">Modifier les profils de messagerie</string>
     <string name="color_surface">Menus et alertes</string>
     <string name="color_received_message">Message reçu</string>
     <string name="import_theme_error_desc">Assurez-vous que le fichier a une syntaxe YAML correcte. Exporter le thème pour avoir un exemple de la structure du fichier du thème.</string>
-    <string name="profile_update_will_be_sent_to_contacts">La mise à jour du profil sera envoyée à vos contacts SimpleX.</string>
+    <string name="profile_update_will_be_sent_to_contacts">La mise à jour du profil sera envoyée à vos contacts VeilX.</string>
     <string name="read_more_in_user_guide_with_link"><![CDATA[Pour en savoir plus, consultez le <font color="#0088ff">Guide de l\'utilisateur</font>.]]></string>
-    <string name="save_auto_accept_settings">Enregistrer les paramètres de l\'adresse SimpleX</string>
+    <string name="save_auto_accept_settings">Enregistrer les paramètres de l\'adresse VeilX</string>
     <string name="scan_qr_to_connect_to_contact">Pour se connecter, votre contact peut scanner un QR code ou utiliser un lien dans l\'app.</string>
     <string name="app_passcode_replaced_with_self_destruct">Le code d\'accès de l\'application est remplacé par un code d\'autodestruction.</string>
     <string name="enable_self_destruct">Activer l\'autodestruction</string>
@@ -1273,7 +1273,7 @@
     <string name="connect__your_profile_will_be_shared">Votre profil %1$s sera partagé.</string>
     <string name="system_restricted_background_in_call_title">Pas d\'appels en arrière-plan</string>
     <string name="turn_off_system_restriction_button">Ouvrir les paramètres de l\'app</string>
-    <string name="system_restricted_background_desc">SimpleX ne peut pas fonctionner en arrière-plan. Vous ne recevrez les notifications que lorsque l\'application sera en cours d\'exécution.</string>
+    <string name="system_restricted_background_desc">VeilX ne peut pas fonctionner en arrière-plan. Vous ne recevrez les notifications que lorsque l\'application sera en cours d\'exécution.</string>
     <string name="system_restricted_background_in_call_desc">L\'application peut se fermer après 1 minute en arrière-plan.</string>
     <string name="system_restricted_background_in_call_warn"><![CDATA[Pour faire des appels en arrière-plan, veuillez choisir <b>Utilisation de la batterie de l\'app</b> / <b>Sans restriction</b> dans les paramètres de l\'app.]]></string>
     <string name="connect_use_current_profile">Utiliser le profil actuel</string>
@@ -1337,7 +1337,7 @@
     <string name="connect_plan_connect_to_yourself">Se connecter à soi-même ?</string>
     <string name="contact_tap_to_connect">Tapez pour vous connecter</string>
     <string name="connect_plan_you_are_already_in_group_vName"><![CDATA[Vous êtes déjà dans le groupe <b>%1$s</b>.]]></string>
-    <string name="connect_plan_this_is_your_own_simplex_address">Voici votre propre adresse SimpleX !</string>
+    <string name="connect_plan_this_is_your_own_simplex_address">Voici votre propre adresse VeilX !</string>
     <string name="correct_name_to">Corriger le nom pour %s ?</string>
     <string name="delete_messages__question">Supprimer %d messages ?</string>
     <string name="connect_with_contact_name_question">Se connecter avec %1$s ?</string>
@@ -1445,8 +1445,8 @@
     <string name="disable_sending_recent_history">Ne pas envoyer d\'historique aux nouveaux membres.</string>
     <string name="or_show_this_qr_code">Ou montrez ce code</string>
     <string name="recent_history_is_sent_to_new_members">Les 100 derniers messages sont envoyés aux nouveaux membres.</string>
-    <string name="code_you_scanned_is_not_simplex_link_qr_code">Le code scanné n\'est pas un QR code de lien SimpleX.</string>
-    <string name="the_text_you_pasted_is_not_a_link">Le texte collé n\'est pas un lien SimpleX.</string>
+    <string name="code_you_scanned_is_not_simplex_link_qr_code">Le code scanné n\'est pas un QR code de lien VeilX.</string>
+    <string name="the_text_you_pasted_is_not_a_link">Le texte collé n\'est pas un lien VeilX.</string>
     <string name="enable_camera_access">Autoriser l\'accès à la caméra</string>
     <string name="you_can_view_invitation_link_again">Vous pouvez à nouveau consulter le lien d\'invitation dans les détails de la connexion.</string>
     <string name="keep_unused_invitation_question">Conserver l\'invitation inutilisée ?</string>
@@ -1463,7 +1463,7 @@
     <string name="tap_to_scan">Appuyez pour scanner</string>
     <string name="keep_invitation_link">Conserver</string>
     <string name="tap_to_paste_link">Appuyez pour coller le lien</string>
-    <string name="search_or_paste_simplex_link">Rechercher ou coller un lien SimpleX</string>
+    <string name="search_or_paste_simplex_link">Rechercher ou coller un lien VeilX</string>
     <string name="chat_is_stopped_you_should_transfer_database">La messagerie est arrêtée. Si vous avez déjà utilisé cette base de données sur un autre appareil, vous devez la transférer à nouveau avant de démarrer la messagerie.</string>
     <string name="start_chat_question">Lancer la messagerie ?</string>
     <string name="remote_host_error_bad_state"><![CDATA[État médiocre de la connexion au mobile <b>%s</b>.]]></string>
@@ -1633,20 +1633,20 @@
     <string name="settings_section_title_network_connection">Connexion au réseau</string>
     <string name="network_type_cellular">Cellulaire</string>
     <string name="files_and_media_not_allowed">Fichiers et médias non autorisés</string>
-    <string name="simplex_links_not_allowed">Les liens SimpleX ne sont pas autorisés</string>
+    <string name="simplex_links_not_allowed">Les liens VeilX ne sont pas autorisés</string>
     <string name="voice_messages_not_allowed">Les messages vocaux ne sont pas autorisés</string>
     <string name="feature_roles_admins">admins</string>
     <string name="feature_roles_all_members">tous les membres</string>
-    <string name="allow_to_send_simplex_links">Autorise l\'envoi de liens SimpleX.</string>
+    <string name="allow_to_send_simplex_links">Autorise l\'envoi de liens VeilX.</string>
     <string name="feature_enabled_for">Activé pour</string>
-    <string name="group_members_can_send_simplex_links">Les membres peuvent envoyer des liens SimpleX.</string>
+    <string name="group_members_can_send_simplex_links">Les membres peuvent envoyer des liens VeilX.</string>
     <string name="feature_roles_owners">propriétaires</string>
-    <string name="prohibit_sending_simplex_links">Interdire l\'envoi de liens SimpleX</string>
-    <string name="simplex_links_are_prohibited_in_group">Les liens SimpleX sont interdits.</string>
+    <string name="prohibit_sending_simplex_links">Interdire l\'envoi de liens VeilX</string>
+    <string name="simplex_links_are_prohibited_in_group">Les liens VeilX sont interdits.</string>
     <string name="network_type_no_network_connection">Pas de connexion au réseau</string>
     <string name="network_type_network_wifi">WiFi</string>
     <string name="network_type_ethernet">Ethernet câblé</string>
-    <string name="simplex_links">Liens SimpleX</string>
+    <string name="simplex_links">Liens VeilX</string>
     <string name="network_type_other">Autres</string>
     <string name="v5_7_network_descr">Connexion réseau plus fiable.</string>
     <string name="v5_7_quantum_resistant_encryption_descr">Activé dans les discussions directes !</string>
@@ -1942,7 +1942,7 @@
     <string name="v6_0_delete_many_messages_descr">Supprimez jusqu\'à 20 messages à la fois.</string>
     <string name="media_and_file_servers">Serveurs de fichiers et de médias</string>
     <string name="message_servers">Serveurs de messages</string>
-    <string name="error_parsing_uri_desc">Veuillez vérifier que le lien SimpleX est exact.</string>
+    <string name="error_parsing_uri_desc">Veuillez vérifier que le lien VeilX est exact.</string>
     <string name="moderate_messages_will_be_deleted_warning">Les messages seront supprimés pour tous les membres.</string>
     <string name="selected_chat_items_selected_n">%d sélectionné(s)</string>
     <string name="v6_0_chat_list_media">Aperçu depuis la liste de conversation.</string>
@@ -2106,7 +2106,7 @@
     <string name="report_reason_spam">Spam</string>
     <string name="prefs_error_saving_settings">Erreur d\'enregistrement des paramètres</string>
     <string name="error_creating_report">Erreur lors de la création du rapport</string>
-    <string name="simplex_address_and_1_time_links_are_safe_to_share">Les adresses SimpleX et les liens à usage unique peuvent être partagés en toute sécurité via n\'importe quelle messagerie.</string>
+    <string name="simplex_address_and_1_time_links_are_safe_to_share">Les adresses VeilX et les liens à usage unique peuvent être partagés en toute sécurité via n\'importe quelle messagerie.</string>
     <string name="blocking_reason_spam">Spam</string>
     <string name="report_verb">Signaler</string>
     <string name="no_unread_chats">Aucune conversation non lue</string>
@@ -2134,7 +2134,7 @@
     <string name="open_with_app">Ouvrir avec %s</string>
     <string name="save_list">Sauvegarder la liste</string>
     <string name="edit_chat_list_menu_action">Modifier</string>
-    <string name="share_simplex_address_on_social_media">Partagez votre adresse SimpleX sur les réseaux sociaux.</string>
+    <string name="share_simplex_address_on_social_media">Partagez votre adresse VeilX sur les réseaux sociaux.</string>
     <string name="onboarding_notifications_mode_off_desc_short">Pas de service d\'arrière-plan</string>
     <string name="chat_bottom_bar">Barre de discussion accessible</string>
     <string name="operator_review_conditions">Vérifier les conditions</string>
@@ -2167,7 +2167,7 @@
     <string name="onboarding_network_operators_simplex_flux_agreement">SimpleX Chat et Flux ont conclu un accord pour intégrer à l’application des serveurs opérés par Flux.</string>
     <string name="chat_list_notes">Notes</string>
     <string name="or_to_share_privately">Ou à partager en privé</string>
-    <string name="simplex_address_or_1_time_link">Adresse SimpleX ou lien unique ?</string>
+    <string name="simplex_address_or_1_time_link">Adresse VeilX ou lien unique ?</string>
     <string name="encryption_renegotiation_in_progress">Renégociation du chiffrement en cours.</string>
     <string name="sync_connection_confirm">Réparer</string>
     <string name="sync_connection_question">Réparer la connexion ?</string>
@@ -2241,7 +2241,7 @@
     <string name="connect_plan_open_chat">Conversation ouverte</string>
     <string name="connect_plan_open_new_chat">Ouvrir une nouvelle conversation</string>
     <string name="connect_plan_open_new_group">Ouvrir un nouveau groupe</string>
-    <string name="simplex_link_channel">Lien pour la voie SimpleX</string>
+    <string name="simplex_link_channel">Lien pour la voie VeilX</string>
     <string name="private_routing_no_session">Pas de session de routage privé</string>
     <string name="error_accepting_member">Erreur lors de l\'acceptation du membre</string>
     <string name="error_deleting_member_support_chat">Erreur lors de la suppression de la conversation</string>
@@ -2364,7 +2364,7 @@
     <string name="chat_banner_bot">Bot</string>
     <string name="info_row_signed">Signé</string>
     <string name="info_row_signed_verified">Signé et vérifié</string>
-    <string name="tray_tooltip">SimpleX</string>
+    <string name="tray_tooltip">VeilX</string>
     <string name="connect_plan_join_name">Rejoindre le canal %s</string>
     <string name="connect_plan_connect_to_name">Se connecter à %s</string>
     <string name="another_instance_title">L\'application est déjà en cours d\'exécution</string>
@@ -2501,7 +2501,7 @@
     <string name="error_saving_simplex_name">Erreur lors de l\'enregistrement du nom</string>
     <string name="simplex_name_owner_no_channel_link">Le nom SimpleX %1$s est enregistré sans lien de canal. Ajoutez un lien de canal au nom via la page d\'enregistrement.</string>
     <string name="simplex_name_owner_no_address">Le nom SimpleX %1$s est enregistré sans adresse SimpleX. Ajoutez votre adresse SimpleX au nom via la page d\'enregistrement.</string>
-    <string name="set_user_simplex_name_footer">Permettez aux personnes de se connecter à vous via un nom enregistré avec votre adresse SimpleX.</string>
+    <string name="set_user_simplex_name_footer">Permettez aux personnes de se connecter à vous via un nom enregistré avec votre adresse VeilX.</string>
     <string name="set_channel_simplex_name_footer">Permettez aux personnes de rejoindre via un nom enregistré avec ce lien de canal.</string>
     <string name="full_link_button_text">Lien complet</string>
     <string name="loading_profile">Chargement du profil…</string>
@@ -2514,7 +2514,7 @@
     <string name="deprecated_options_section">Options obsolètes</string>
     <string name="address_welcome_message">Message de bienvenue</string>
     <string name="new_1_time_link">Nouveau lien à usage unique</string>
-    <string name="onboarding_send_1_time_link">Envoyez le lien via n\'importe quelle messagerie : c\'est sécurisé. Demandez de le coller dans SimpleX.</string>
+    <string name="onboarding_send_1_time_link">Envoyez le lien via n\'importe quelle messagerie : c\'est sécurisé. Demandez de le coller dans VeilX.</string>
     <string name="onboarding_or_show_qr_code">Ou présentez le QR code en personne ou par appel vidéo.</string>
     <string name="onboarding_post_address">Utilisez cette adresse dans votre profil de réseau social, sur votre site web ou dans votre signature électronique.</string>
     <string name="onboarding_or_use_qr_code">Ou utilisez ce QR code : imprimez-le ou affichez-le en ligne.</string>
@@ -2648,7 +2648,7 @@
     <string name="group_members_can_add_message_reactions_channel">Les abonnés peuvent ajouter des réactions aux messages.</string>
     <string name="group_members_can_send_voice_channel">Les abonnés peuvent envoyer des messages vocaux.</string>
     <string name="group_members_can_send_files_channel">Les abonnés peuvent envoyer des fichiers et des médias.</string>
-    <string name="group_members_can_send_simplex_links_channel">Les abonnés peuvent envoyer des liens SimpleX.</string>
+    <string name="group_members_can_send_simplex_links_channel">Les abonnés peuvent envoyer des liens VeilX.</string>
     <string name="recent_history_is_sent_to_new_members_channel">Jusqu\'à 100 derniers messages sont envoyés aux nouveaux abonnés.</string>
     <string name="recent_history_is_not_sent_to_new_members_channel">L\'historique n\'est pas envoyé aux nouveaux abonnés.</string>
     <string name="allow_chat_with_admins_channel">Autoriser les abonnés à discuter avec les admins.</string>
@@ -2801,9 +2801,9 @@
     <string name="close_behavior_dialog_text">Si vous choisissez Fermer, les messages ne seront pas reçus.\nVous pouvez modifier ce choix ultérieurement dans les paramètres d’apparence.</string>
     <string name="close_behavior_dialog_close">Fermer l\'application</string>
     <string name="close_behavior_dialog_minimize">Réduire dans la zone de notification</string>
-    <string name="tray_show">Afficher SimpleX</string>
-    <string name="tray_quit">Quitter SimpleX</string>
-    <string name="tray_tooltip_unread">SimpleX — %d non lus</string>
+    <string name="tray_show">Afficher VeilX</string>
+    <string name="tray_quit">Quitter VeilX</string>
+    <string name="tray_tooltip_unread">VeilX — %d non lus</string>
     <string name="appearance_minimize_to_tray">Fermer dans la zone de notification</string>
     <string name="appearance_minimize_to_tray_desc">Fonctionne en arrière-plan pour recevoir les messages</string>
     <string name="badge_supports_simplex">%s soutient SimpleX Chat.</string>

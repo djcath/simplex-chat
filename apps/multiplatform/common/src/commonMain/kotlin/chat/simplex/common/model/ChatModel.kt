@@ -157,6 +157,8 @@ object ChatModel {
 
   // current chat
   val chatId = mutableStateOf<String?>(null)
+  // contacts of the active user whose last unlock used the duress phrase, a wrong phrase or none
+  val duressAlertContactIds = mutableStateOf<Set<Long>>(emptySet())
   val chatAgentConnId = mutableStateOf<String?>(null)
   val chatSubStatus = mutableStateOf<SubscriptionStatus?>(null)
   val openAroundItemId: MutableState<Long?> = mutableStateOf(null)
@@ -195,6 +197,8 @@ object ChatModel {
   val terminalItems = mutableStateOf<List<TerminalItem>>(listOf())
   val userAddress = mutableStateOf<UserContactLinkRec?>(null)
   val chatItemTTL = mutableStateOf<ChatItemTTL>(ChatItemTTL.None)
+  // an installation set up before the passphrase became mandatory is taken through the passphrase step
+  val veilPassphraseUpgrade = mutableStateOf(false)
 
   // set when app opened from external intent
   val clearOverlays = mutableStateOf<Boolean>(false)
@@ -2289,7 +2293,7 @@ data class LocalProfile(
   val contactLink: String? = null,
   val preferences: ChatPreferences? = null,
   val peerType: ChatPeerType? = null,
-  val localBadge: LocalBadge? = null,
+  @Serializable(with = VeilBadgeSerializer::class) val localBadge: LocalBadge? = null,
   val contactDomain: SimplexDomainClaim? = null,
   val contactDomainVerified: DomainVerification? = null
 ): NamedChat {
@@ -3002,7 +3006,7 @@ data class ContactShortLinkData (
   val business: Boolean,
   val chatLayout: ChatLayoutMode? = null,
   // set by the core when building the connection plan: the link profile's badge, verified and crypto-free
-  val localBadge: LocalBadge? = null
+  @Serializable(with = VeilBadgeSerializer::class) val localBadge: LocalBadge? = null
 )
 
 @Serializable
@@ -6161,7 +6165,7 @@ enum class NotificationPreviewMode {
   MESSAGE, CONTACT, HIDDEN;
 
   companion object {
-    val default: NotificationPreviewMode = MESSAGE
+    val default: NotificationPreviewMode = CONTACT
   }
 }
 

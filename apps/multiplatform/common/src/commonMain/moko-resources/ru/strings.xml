@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">SimpleX</string>
+    <string name="app_name" translatable="false">VeilX</string>
     <string name="thousand_abbreviation">т</string>
     <!-- Connect via Link - MainActivity.kt -->
     <string name="connect_via_contact_link">Соединиться через адрес?</string>
@@ -37,11 +37,11 @@
     <string name="description_via_one_time_link">через одноразовую ссылку</string>
     <string name="description_via_one_time_link_incognito">инкогнито через одноразовую ссылку</string>
     <!-- FormattedText, SimpleX links - ChatModel.kt -->
-    <string name="simplex_link_contact">SimpleX ссылка-контакт</string>
-    <string name="simplex_link_invitation">SimpleX одноразовая ссылка</string>
-    <string name="simplex_link_group">SimpleX ссылка группы</string>
+    <string name="simplex_link_contact">VeilX ссылка-контакт</string>
+    <string name="simplex_link_invitation">VeilX одноразовая ссылка</string>
+    <string name="simplex_link_group">VeilX ссылка группы</string>
     <string name="simplex_link_connection">через %1$s</string>
-    <string name="simplex_link_mode">Ссылки SimpleX</string>
+    <string name="simplex_link_mode">Ссылки VeilX</string>
     <string name="simplex_link_mode_description">Описание</string>
     <string name="simplex_link_mode_full">Полная ссылка</string>
     <string name="simplex_link_mode_browser">В браузере</string>
@@ -84,7 +84,7 @@
     <string name="icon_descr_instant_notifications">Мгновенные уведомления</string>
     <string name="service_notifications">Мгновенные уведомления!</string>
     <string name="service_notifications_disabled">Мгновенные уведомления выключены!</string>
-    <string name="to_preserve_privacy_simplex_has_background_service_instead_of_push_notifications_it_uses_a_few_pc_battery"><![CDATA[Чтобы улучшить конфиденциальность, <b>SimpleX выполняется в фоне</b> вместо уведомлений через сервер.]]></string>
+    <string name="to_preserve_privacy_simplex_has_background_service_instead_of_push_notifications_it_uses_a_few_pc_battery"><![CDATA[Чтобы улучшить конфиденциальность, <b>VeilX выполняется в фоне</b> вместо уведомлений через сервер.]]></string>
     <string name="it_can_disabled_via_settings_notifications_still_shown"><![CDATA[<b>Он может быть выключен через Настройки</b> - Вы продолжите получать уведомления о сообщениях пока приложение запущено.]]></string>
     <string name="turn_off_battery_optimization"><![CDATA[<b>Разрешите это</b> в следующем окне, чтобы получать уведомления мгновенно.]]></string>
     <string name="turning_off_service_and_periodic">Оптимизация батареи включена, поэтому сервис уведомлений выключен. Вы можете снова включить его через Настройки.</string>
@@ -96,12 +96,12 @@
     <string name="database_initialization_error_title">Ошибка базы данных</string>
     <string name="database_initialization_error_desc">Ошибка при инициализации базы данных. Нажмите чтобы узнать больше</string>
     <!-- SimpleX Chat foreground Service -->
-    <string name="simplex_service_notification_title">SimpleX Chat сервис</string>
+    <string name="simplex_service_notification_title">VeilX сервис</string>
     <string name="simplex_service_notification_text">Приём сообщений…</string>
     <string name="hide_notification">Скрыть</string>
     <!-- Notification channels -->
-    <string name="ntf_channel_messages">SimpleX Chat сообщения</string>
-    <string name="ntf_channel_calls">SimpleX Chat звонки</string>
+    <string name="ntf_channel_messages">VeilX сообщения</string>
+    <string name="ntf_channel_calls">VeilX звонки</string>
     <!-- Notifications -->
     <string name="settings_notifications_mode_title">Сервис уведомлений</string>
     <string name="settings_notification_preview_mode_title">Показывать уведомления</string>
@@ -123,20 +123,20 @@
     <string name="notification_new_contact_request">Новый запрос на соединение</string>
     <string name="notification_contact_connected">Соединен(а)</string>
     <!-- local authentication notice - SimpleXAPI.kt -->
-    <string name="la_notice_title_simplex_lock">Блокировка SimpleX</string>
-    <string name="la_notice_to_protect_your_information_turn_on_simplex_lock_you_will_be_prompted_to_complete_authentication_before_this_feature_is_enabled">Чтобы защитить Вашу информацию, включите блокировку SimpleX Chat. \nВам будет нужно пройти аутентификацию для включения блокировки.</string>
+    <string name="la_notice_title_simplex_lock">Блокировка VeilX</string>
+    <string name="la_notice_to_protect_your_information_turn_on_simplex_lock_you_will_be_prompted_to_complete_authentication_before_this_feature_is_enabled">Чтобы защитить Вашу информацию, включите блокировку VeilX. \nВам будет нужно пройти аутентификацию для включения блокировки.</string>
     <string name="la_notice_turn_on">Включить</string>
     <!-- LocalAuthentication.kt -->
-    <string name="auth_simplex_lock_turned_on">Блокировка SimpleX включена</string>
+    <string name="auth_simplex_lock_turned_on">Блокировка VeilX включена</string>
     <string name="auth_you_will_be_required_to_authenticate_when_you_start_or_resume">Вы будете аутентифицированы при запуске и возобновлении приложения, которое было 30 секунд в фоновом режиме.</string>
     <string name="auth_unlock">Разблокировать</string>
     <string name="auth_log_in_using_credential">Пройдите аутентификацию</string>
-    <string name="auth_enable_simplex_lock">Включить блокировку SimpleX</string>
-    <string name="auth_disable_simplex_lock">Отключить блокировку SimpleX</string>
+    <string name="auth_enable_simplex_lock">Включить блокировку VeilX</string>
+    <string name="auth_disable_simplex_lock">Отключить блокировку VeilX</string>
     <string name="auth_confirm_credential">Пройдите аутентификацию</string>
     <string name="auth_unavailable">Аутентификация недоступна</string>
-    <string name="auth_device_authentication_is_not_enabled_you_can_turn_on_in_settings_once_enabled">Аутентификация устройства не включена. Вы можете включить блокировку SimpleX в Настройках после включения аутентификации.</string>
-    <string name="auth_device_authentication_is_disabled_turning_off">Аутентификация устройства выключена. Отключение блокировки SimpleX Chat.</string>
+    <string name="auth_device_authentication_is_not_enabled_you_can_turn_on_in_settings_once_enabled">Аутентификация устройства не включена. Вы можете включить блокировку VeilX в Настройках после включения аутентификации.</string>
+    <string name="auth_device_authentication_is_disabled_turning_off">Аутентификация устройства выключена. Отключение блокировки VeilX.</string>
     <string name="auth_stop_chat">Остановить чат</string>
     <string name="auth_open_chat_console">Открыть консоль</string>
     <!-- Chat Alerts - ChatItemView.kt -->
@@ -249,13 +249,13 @@
     <string name="gallery_video_button">Видео</string>
     <string name="choose_file">Файл</string>
     <!-- help - ChatHelpView.kt -->
-    <string name="thank_you_for_installing_simplex">Спасибо, что установили SimpleX Chat!</string>
+    <string name="thank_you_for_installing_simplex">Спасибо, что установили VeilX!</string>
     <string name="you_can_connect_to_simplex_chat_founder"><![CDATA[Вы можете <font color="#0088ff">соединиться с разработчиками</font>, чтобы задать любые вопросы или получать уведомления о новых версиях.]]></string>
     <string name="to_start_a_new_chat_help_header">Чтобы начать новый чат</string>
     <string name="chat_help_tap_button">Нажмите кнопку</string>
     <string name="above_then_preposition_continuation">сверху, затем:</string>
     <string name="to_connect_via_link_title">Чтобы соединиться через ссылку</string>
-    <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">Если Вы получили ссылку с приглашением из SimpleX Chat, Вы можете открыть её в браузере:</string>
+    <string name="if_you_received_simplex_invitation_link_you_can_open_in_browser">Если Вы получили ссылку с приглашением из VeilX, Вы можете открыть её в браузере:</string>
     <string name="desktop_scan_QR_code_from_app_via_scan_QR_code"><![CDATA[💻 на компьютере: сосканируйте показанный QR-код из приложения через <b>Сканировать QR-код</b>.]]></string>
     <string name="mobile_tap_open_in_mobile_app_then_tap_connect_in_app"><![CDATA[📱 на мобильном: нажмите кнопку <b>Open in mobile app</b> на веб странице, затем нажмите <b>Соединиться</b> в приложении.]]></string>
     <!-- Contact Request Alert Dialogue - CharListNavLinkView.kt -->
@@ -298,10 +298,10 @@
     <string name="icon_descr_cancel_link_preview">удалить превью ссылки</string>
     <string name="icon_descr_settings">Настройки</string>
     <string name="image_descr_qr_code">QR-код</string>
-    <string name="icon_descr_address">Адрес SimpleX</string>
+    <string name="icon_descr_address">Адрес VeilX</string>
     <string name="icon_descr_help">помощь</string>
     <string name="icon_descr_simplex_team">SimpleX команда</string>
-    <string name="image_descr_simplex_logo">SimpleX логотип</string>
+    <string name="image_descr_simplex_logo">VeilX логотип</string>
     <string name="icon_descr_email">Email</string>
     <string name="icon_descr_more_button">Больше</string>
     <!-- Connection info - ContactConnectionInfoView.kt -->
@@ -320,15 +320,15 @@
     <string name="one_time_link">Одноразовая ссылка</string>
     <!-- settings - SettingsView.kt -->
     <string name="your_settings">Настройки</string>
-    <string name="your_simplex_contact_address">Ваш адрес SimpleX</string>
+    <string name="your_simplex_contact_address">Ваш адрес VeilX</string>
     <string name="database_passphrase_and_export">Пароль и экспорт базы</string>
-    <string name="about_simplex_chat">Информация о SimpleX Chat</string>
+    <string name="about_simplex_chat">Информация о VeilX</string>
     <string name="how_to_use_simplex_chat">Как использовать</string>
     <string name="markdown_help">Форматирование сообщений</string>
     <string name="markdown_in_messages">Форматирование сообщений</string>
     <string name="chat_with_the_founder">Вопросы и предложения</string>
     <string name="send_us_an_email">Написать нам письмо</string>
-    <string name="chat_lock">Блокировка SimpleX</string>
+    <string name="chat_lock">Блокировка VeilX</string>
     <string name="chat_console">Консоль</string>
     <string name="smp_servers_preset_address">Адрес сервера по умолчанию</string>
     <string name="smp_servers_add">Добавить сервер</string>
@@ -400,7 +400,7 @@
     <string name="profile_is_only_shared_with_your_contacts">Профиль отправляется только Вашим контактам.</string>
     <string name="display_name_cannot_contain_whitespace">Имя профиля не может содержать пробелы.</string>
     <string name="display_name">Имя:</string>
-    <string name="about_simplex">О SimpleX</string>
+    <string name="about_simplex">О VeilX</string>
     <!-- markdown demo - MarkdownHelpView.kt -->
     <string name="how_to_use_markdown">Как форматировать</string>
     <string name="you_can_use_markdown_to_format_messages__prompt">Вы можете форматировать сообщения:</string>
@@ -464,7 +464,7 @@
     <string name="relay_server_protects_ip">Релей-сервер защищает Ваш IP-адрес, но может отслеживать продолжительность звонка.</string>
     <string name="relay_server_if_necessary">Релей-сервер используется только при необходимости. Другая сторона может видеть Ваш IP-адрес.</string>
     <!-- Call Lock Screen -->
-    <string name="open_simplex_chat_to_accept_call">Откройте SimpleX Chat\nчтобы принять звонок</string>
+    <string name="open_simplex_chat_to_accept_call">Откройте VeilX\nчтобы принять звонок</string>
     <string name="allow_accepting_calls_from_lock_screen">Вы можете разрешить принимать звонки на экране блокировки через Настройки.</string>
     <string name="open_verb">Открыть</string>
     <!-- Call overlay -->
@@ -1052,7 +1052,7 @@
     <string name="la_auth_failed">Ошибка аутентификации</string>
     <string name="la_no_app_password">Нет кода доступа</string>
     <string name="la_lock_mode_passcode">Ввод кода доступа</string>
-    <string name="la_lock_mode">Режим Блокировки SimpleX</string>
+    <string name="la_lock_mode">Режим Блокировки VeilX</string>
     <string name="la_lock_mode_system">Системная аутентификация</string>
     <string name="la_could_not_be_verified">Ошибка аутентификации; попробуйте ещё раз.</string>
     <string name="la_immediately">Сразу</string>
@@ -1071,7 +1071,7 @@
     <string name="la_seconds">%d секунд</string>
     <string name="alert_text_decryption_error_n_messages_failed_to_decrypt">%1$d сообщений не удалось расшифровать.</string>
     <string name="decryption_error">Ошибка расшифровки</string>
-    <string name="lock_not_enabled">Блокировка SimpleX не включена!</string>
+    <string name="lock_not_enabled">Блокировка VeilX не включена!</string>
     <string name="alert_title_msg_bad_hash">Ошибка хэша сообщения</string>
     <string name="alert_text_msg_bad_hash">Хэш предыдущего сообщения отличается</string>
     <string name="confirm_passcode">Подтвердить код</string>
@@ -1117,11 +1117,11 @@
     <string name="la_please_remember_to_store_password">Пожалуйста, запомните или сохраните его - восстановить потерянный код доступа невозможно!</string>
     <string name="revoke_file__action">Отозвать файл</string>
     <string name="stop_rcv_file__title">Остановить приём файла?</string>
-    <string name="you_can_turn_on_lock">Вы можете включить Блокировку SimpleX через Настройки.</string>
+    <string name="you_can_turn_on_lock">Вы можете включить Блокировку VeilX через Настройки.</string>
     <string name="only_you_can_add_message_reactions">Только Вы можете добавлять реакции на сообщения.</string>
     <string name="both_you_and_your_contact_can_add_message_reactions">И Вы, и Ваш контакт можете добавлять реакции на сообщения.</string>
     <string name="one_time_link_short">Одноразовая ссылка</string>
-    <string name="simplex_address">Адрес SimpleX</string>
+    <string name="simplex_address">Адрес VeilX</string>
     <string name="enabled_self_destruct_passcode">Включить код самоуничтожения</string>
     <string name="all_app_data_will_be_cleared">Все данные приложения будут удалены.</string>
     <string name="if_you_enter_self_destruct_code">Если Вы введёте код самоуничтожения при открытии приложения:</string>
@@ -1138,7 +1138,7 @@
     <string name="send_disappearing_message_custom_time">Пользовательское время</string>
     <string name="send_disappearing_message_send">Отправить</string>
     <string name="invite_friends">Пригласить друзей</string>
-    <string name="save_auto_accept_settings">Сохранить настройки адреса SimpleX</string>
+    <string name="save_auto_accept_settings">Сохранить настройки адреса VeilX</string>
     <string name="change_self_destruct_mode">Изменить режим самоуничтожения</string>
     <string name="change_self_destruct_passcode">Изменить код самоуничтожения</string>
     <string name="self_destruct">Самоуничтожение</string>
@@ -1171,9 +1171,9 @@
     <string name="prohibit_message_reactions_group">Запретить реакции на сообщения.</string>
     <string name="custom_time_unit_seconds">секунд</string>
     <string name="theme_colors_section_title">Цвета интерфейса</string>
-    <string name="share_address_with_contacts_question">Поделиться адресом с контактами SimpleX?</string>
-    <string name="profile_update_will_be_sent_to_contacts">Обновление профиля будет отправлено Вашим SimpleX контактам.</string>
-    <string name="learn_more_about_address">Об адресе SimpleX</string>
+    <string name="share_address_with_contacts_question">Поделиться адресом с контактами VeilX?</string>
+    <string name="profile_update_will_be_sent_to_contacts">Обновление профиля будет отправлено Вашим VeilX контактам.</string>
+    <string name="learn_more_about_address">Об адресе VeilX</string>
     <string name="learn_more">Узнать больше</string>
     <string name="if_you_cant_meet_in_person">Если Вы не можете встретиться лично, покажите QR-код во время видеозвонка или поделитесь ссылкой.</string>
     <string name="scan_qr_to_connect_to_contact">Чтобы соединиться с Вами, Ваш контакт может отсканировать QR-код или использовать ссылку в приложении.</string>
@@ -1182,9 +1182,9 @@
     <string name="your_contacts_will_remain_connected">Ваши контакты сохранятся.</string>
     <string name="customize_theme_title">Настроить тему</string>
     <string name="all_your_contacts_will_remain_connected_update_sent">Все Ваши контакты сохранятся. Обновлённый профиль будет отправлен Вашим контактам.</string>
-    <string name="add_address_to_your_profile">Добавьте адрес в свой профиль, чтобы Ваши SimpleX контакты могли поделиться им. Профиль будет отправлен Вашим SimpleX контактам.</string>
-    <string name="create_simplex_address">Создать адрес SimpleX</string>
-    <string name="share_with_contacts">Поделиться с контактами SimpleX</string>
+    <string name="add_address_to_your_profile">Добавьте адрес в свой профиль, чтобы Ваши VeilX контакты могли поделиться им. Профиль будет отправлен Вашим VeilX контактам.</string>
+    <string name="create_simplex_address">Создать адрес VeilX</string>
+    <string name="share_with_contacts">Поделиться с контактами VeilX</string>
     <string name="stop_sharing_address">Прекратить делиться адресом?</string>
     <string name="auto_accept_contact">Автоприём</string>
     <string name="enter_welcome_message_optional">Введите приветственное сообщение... (опционально)</string>
@@ -1199,7 +1199,7 @@
     <string name="dark_theme">Тёмная тема</string>
     <string name="import_theme">Импорт темы</string>
     <string name="import_theme_error">Ошибка импорта темы</string>
-    <string name="theme_simplex">SimpleX</string>
+    <string name="theme_simplex">VeilX</string>
     <string name="color_secondary">Вторичный</string>
     <string name="color_surface">Меню и диалоги</string>
     <string name="export_theme">Экспорт темы</string>
@@ -1236,8 +1236,8 @@
     <string name="share_text_disappears_at">Исчезает: %s</string>
     <string name="error_loading_details">Ошибка загрузки информации</string>
     <string name="error_setting_address">Ошибка установки адреса</string>
-    <string name="email_invite_body">Привет! \nСвяжитесь со мной через SimpleX Chat: %s</string>
-    <string name="email_invite_subject">Давайте поговорим в SimpleX Chat</string>
+    <string name="email_invite_body">Привет! \nСвяжитесь со мной через VeilX: %s</string>
+    <string name="email_invite_subject">Давайте поговорим в VeilX</string>
     <string name="opening_database">Открытие базы данных…</string>
     <string name="info_row_updated_at">Запись обновлена</string>
     <string name="non_fatal_errors_occured_during_import">Во время импорта произошли некоторые ошибки:</string>
@@ -1325,7 +1325,7 @@
     <string name="turn_off_battery_optimization_button">Разрешить</string>
     <string name="turn_off_system_restriction_button">Открыть настройки приложения</string>
     <string name="disable_notifications_button">Выключить уведомления</string>
-    <string name="system_restricted_background_desc">SimpleX не может выполняться в фоне. Вы получите уведомления только когда приложение запущено.</string>
+    <string name="system_restricted_background_desc">VeilX не может выполняться в фоне. Вы получите уведомления только когда приложение запущено.</string>
     <string name="system_restricted_background_in_call_title">Звонки в фоне невозможны</string>
     <string name="system_restricted_background_in_call_desc">Приложение может быть выключено после 1 минуты в фоне.</string>
     <string name="no_info_on_delivery">Нет информации от доставке</string>
@@ -1481,7 +1481,7 @@
     <string name="contact_tap_to_connect">Нажмите, чтобы соединиться</string>
     <string name="this_device_name">Имя этого устройства</string>
     <string name="connect_plan_you_are_already_in_group_vName"><![CDATA[Вы уже состоите в группе <b>%1$s</b>.]]></string>
-    <string name="connect_plan_this_is_your_own_simplex_address">Это ваш собственный адрес SimpleX!</string>
+    <string name="connect_plan_this_is_your_own_simplex_address">Это ваш собственный адрес VeilX!</string>
     <string name="unblock_member_question">Разблокировать члена группы?</string>
     <string name="settings_section_title_use_from_desktop">Использовать с компьютера</string>
     <string name="session_code">Код сессии</string>
@@ -1545,8 +1545,8 @@
     <string name="error_creating_message">Ошибка создания сообщения</string>
     <string name="error_deleting_note_folder">Ошибка удаления заметки</string>
     <string name="v5_5_new_interface_languages">Венгерский и Турецкий интерфейс</string>
-    <string name="search_or_paste_simplex_link">Искать или вставить ссылку SimpleX</string>
-    <string name="code_you_scanned_is_not_simplex_link_qr_code">Этот QR-код не является SimpleX-ccылкой.</string>
+    <string name="search_or_paste_simplex_link">Искать или вставить ссылку VeilX</string>
+    <string name="code_you_scanned_is_not_simplex_link_qr_code">Этот QR-код не является VeilX-ccылкой.</string>
     <string name="v5_5_private_notes_descr">С зашифрованными файлами и медиа.</string>
     <string name="v5_5_message_delivery_descr">С уменьшенным потреблением батареи.</string>
     <string name="keep_unused_invitation_question">Оставить неиспользованное приглашение?</string>
@@ -1571,7 +1571,7 @@
     <string name="agent_critical_error_desc">Пожалуйста, сообщите об этом разработчикам: \n%s \n \nРекомендовано перезапустить приложение.</string>
     <string name="failed_to_create_user_invalid_title">Ошибка имени!</string>
     <string name="failed_to_create_user_invalid_desc">Ошибка имени профиля. Пожалуйста, выберите другое имя.</string>
-    <string name="the_text_you_pasted_is_not_a_link">Вставленный текст не является SimpleX-ссылкой.</string>
+    <string name="the_text_you_pasted_is_not_a_link">Вставленный текст не является VeilX-ссылкой.</string>
     <string name="creating_link">Создаётся ссылка…</string>
     <string name="tap_to_paste_link">Нажмите, чтобы вставить ссылку</string>
     <string name="invalid_qr_code">Ошибка QR-кода</string>
@@ -1728,12 +1728,12 @@
     <string name="recipients_can_not_see_who_message_from">Получатели не видят от кого это сообщение.</string>
     <string name="forwarded_description">переслано</string>
     <string name="files_and_media_not_allowed">Файлы и медиа не разрешены</string>
-    <string name="simplex_links_not_allowed">Ссылки SimpleX не разрешены</string>
+    <string name="simplex_links_not_allowed">Ссылки VeilX не разрешены</string>
     <string name="voice_messages_not_allowed">Голосовые сообщения не разрешены</string>
-    <string name="simplex_links">Ссылки SimpleX</string>
-    <string name="allow_to_send_simplex_links">Разрешить отправлять ссылки SimpleX.</string>
-    <string name="prohibit_sending_simplex_links">Запретить отправку ссылок SimpleX</string>
-    <string name="group_members_can_send_simplex_links">Члены группы могут отправлять ссылки SimpleX.</string>
+    <string name="simplex_links">Ссылки VeilX</string>
+    <string name="allow_to_send_simplex_links">Разрешить отправлять ссылки VeilX.</string>
+    <string name="prohibit_sending_simplex_links">Запретить отправку ссылок VeilX</string>
+    <string name="group_members_can_send_simplex_links">Члены группы могут отправлять ссылки VeilX.</string>
     <string name="feature_roles_admins">админы</string>
     <string name="feature_roles_all_members">все члены</string>
     <string name="feature_roles_owners">владельцы</string>
@@ -1743,7 +1743,7 @@
     <string name="feature_enabled_for">Включено для</string>
     <string name="forward_chat_item">Переслать</string>
     <string name="v5_7_forward">Переслать и сохранить сообщение</string>
-    <string name="simplex_links_are_prohibited_in_group">Ссылки SimpleX запрещены в этой группе.</string>
+    <string name="simplex_links_are_prohibited_in_group">Ссылки VeilX запрещены в этой группе.</string>
     <string name="forward_message">Переслать сообщение…</string>
     <string name="v5_7_new_interface_languages">Литовский интерфейс</string>
     <string name="v5_7_forward_descr">Источник сообщения остаётся конфиденциальным.</string>
@@ -2055,7 +2055,7 @@
     <string name="forward_files_not_accepted_receive_files">Загрузить</string>
     <string name="forward_files_messages_deleted_after_selection_title">%1$s сообщений не переслано</string>
     <string name="forward_multiple">Переслать сообщения…</string>
-    <string name="error_parsing_uri_desc">Проверьте правильность ссылки SimpleX.</string>
+    <string name="error_parsing_uri_desc">Проверьте правильность ссылки VeilX.</string>
     <string name="error_parsing_uri_title">Ошибка ссылки</string>
     <string name="settings_section_title_chat_database">База данных</string>
     <string name="error_initializing_web_view_wrong_arch">Ошибка инициализации WebView. Убедитесь, что у вас установлен WebView и его поддерживаемая архитектура - arm64.\nОшибка: %s</string>
@@ -2139,14 +2139,14 @@
     <string name="maximum_message_size_reached_forwarding">Чтобы отправить сообщение, скопируйте и уменьшите его размер.</string>
     <string name="share_1_time_link_with_a_friend">Поделитесь одноразовой ссылкой с другом</string>
     <string name="share_address_publicly">Поделитесь адресом</string>
-    <string name="share_simplex_address_on_social_media">Поделитесь SimpleX адресом в социальных сетях.</string>
-    <string name="simplex_address_and_1_time_links_are_safe_to_share">Адрес SimpleX и одноразовые ссылки безопасно отправлять через любой мессенджер.</string>
+    <string name="share_simplex_address_on_social_media">Поделитесь VeilX адресом в социальных сетях.</string>
+    <string name="simplex_address_and_1_time_links_are_safe_to_share">Адрес VeilX и одноразовые ссылки безопасно отправлять через любой мессенджер.</string>
     <string name="you_can_set_connection_name_to_remember">Вы можете установить имя соединения, чтобы запомнить кому Вы отправили ссылку.</string>
     <string name="smp_servers_new_server">Новый сервер</string>
     <string name="create_1_time_link">Создать одноразовую ссылку</string>
     <string name="for_social_media">Для социальных сетей</string>
     <string name="or_to_share_privately">Или поделиться конфиденциально</string>
-    <string name="simplex_address_or_1_time_link">Адрес SimpleX или одноразовая ссылка?</string>
+    <string name="simplex_address_or_1_time_link">Адрес VeilX или одноразовая ссылка?</string>
     <string name="address_settings">Настройки адреса</string>
     <string name="add_your_team_members_to_conversations">Добавьте сотрудников в разговор.</string>
     <string name="business_address">Бизнес-адрес</string>
@@ -2404,7 +2404,7 @@
     <string name="support_chat">Чат с админами</string>
     <string name="rcv_group_event_user_accepted">Вы приняты</string>
     <string name="group_new_support_chat_one">1 чат с членом группы</string>
-    <string name="simplex_link_channel">SimpleX ссылка канала</string>
+    <string name="simplex_link_channel">VeilX ссылка канала</string>
     <string name="add_short_link">Обновить адрес</string>
     <string name="accept_contact_request">Принять запрос на соединение</string>
     <string name="compose_view_add_message">Добавить сообщение</string>
@@ -2621,7 +2621,7 @@
     <string name="save_and_notify_channel_subscribers">Сохранить и уведомить подписчиков канала</string>
     <string name="save_channel_profile">Сохранить профиль канала</string>
     <string name="link_previews_alert_desc">Отправка картинки ссылки может раскрыть Ваш IP-адрес веб-сайту. Вы можете изменить это в настройках безопасности позже.</string>
-    <string name="onboarding_send_1_time_link">Отправьте ссылку через любой мессенджер - это безопасно. Попросите вставить её в SimpleX.</string>
+    <string name="onboarding_send_1_time_link">Отправьте ссылку через любой мессенджер - это безопасно. Попросите вставить её в VeilX.</string>
     <string name="error_relay_test_server_auth">Для подключения к релею требуется авторизация, проверьте пароль.</string>
     <string name="server_warning">Предупреждение сервера</string>
     <string name="share_channel">Поделиться каналом…</string>
@@ -2716,7 +2716,7 @@
     <string name="group_members_can_add_message_reactions_channel">Подписчики могут добавлять реакции на сообщения.</string>
     <string name="group_members_can_send_voice_channel">Подписчики могут отправлять голосовые сообщения.</string>
     <string name="group_members_can_send_files_channel">Подписчики могут отправлять файлы и медиа.</string>
-    <string name="group_members_can_send_simplex_links_channel">Подписчики могут отправлять ссылки SimpleX.</string>
+    <string name="group_members_can_send_simplex_links_channel">Подписчики могут отправлять ссылки VeilX.</string>
     <string name="group_members_can_send_reports_channel">Подписчики могут отправлять сообщения о нарушениях модераторам.</string>
     <string name="recent_history_is_sent_to_new_members_channel">До 100 последних сообщений отправляется новым подписчикам.</string>
     <string name="recent_history_is_not_sent_to_new_members_channel">История не отправляется новым подписчикам.</string>
@@ -2805,7 +2805,7 @@
     <string name="copy_code">Скопировать код</string>
     <string name="relay_bar_no_relays">Релеи отсутствуют</string>
     <string name="no_relays_selected">Релеи не выбраны</string>
-    <string name="tray_tooltip_unread">SimpleX - %d непрочитанных сообщений</string>
+    <string name="tray_tooltip_unread">VeilX - %d непрочитанных сообщений</string>
     <string name="v7_0_channels_contributors">Добавить соавторов.</string>
     <string name="add_description">Добавить описание</string>
     <string name="v7_0_channels">Улучшенные каналы 📢</string>
@@ -2879,7 +2879,7 @@
     <string name="set_simplex_name">Установить SimpleX имя</string>
     <string name="simplex_name_owner_no_channel_link">SimpleX имя %1$s зарегистрировано без ссылки канала. Добавьте ссылку канала к имени на странице регистрации.</string>
     <string name="simplex_name_owner_no_address">SimpleX имя %1$s зарегистрировано без SimpleX адреса. Добавьте Ваш SimpleX адрес к имени на странице регистрации.</string>
-    <string name="set_user_simplex_name_footer">Позвольте людям соединяться с Вами через имя, зарегистрированное для Вашего SimpleX адреса.</string>
+    <string name="set_user_simplex_name_footer">Позвольте людям соединяться с Вами через имя, зарегистрированное для Вашего VeilX адреса.</string>
     <string name="set_channel_simplex_name_footer">Позвольте людям вступать через имя, зарегистрированное для ссылки этого канала.</string>
     <string name="to_verify_channel_member_key">Чтобы подтвердить ключи с этим подписчиком, сравните (или сканируйте) код на ваших устройствах.</string>
     <string name="settings_section_title_support_project">Поддержать проект</string>
@@ -2904,9 +2904,9 @@
     <string name="select_relays">Выберите релеи</string>
     <string name="close_behavior_dialog_title">Свернуть в трей?</string>
     <string name="close_behavior_dialog_minimize">Свернуть в трей</string>
-    <string name="tray_show">Показать SimpleX</string>
-    <string name="tray_quit">Выйти из SimpleX</string>
-    <string name="tray_tooltip">SimpleX</string>
+    <string name="tray_show">Показать VeilX</string>
+    <string name="tray_quit">Выйти из VeilX</string>
+    <string name="tray_tooltip">VeilX</string>
     <string name="badges_level_supporter">Сторонник</string>
     <string name="badges_level_legend">Легенда</string>
     <string name="badges_level_supporter_file_size">Файлы до 2 GB</string>

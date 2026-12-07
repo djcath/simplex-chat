@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
+import chat.simplex.common.views.chat.lockDuressChatsNow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 enum class PresetTagKind { GROUP_REPORTS, FAVORITES, CONTACTS, GROUPS, CHANNELS, BUSINESS, NOTES }
 
@@ -657,8 +659,19 @@ private fun ChatListToolbar(userPickerState: MutableStateFlow<AnimatedViewState>
     title = {
       if (!shouldShowOnboarding()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DEFAULT_SPACE_AFTER_ICON)) {
+          val haptic = LocalHapticFeedback.current
           Text(
             stringResource(MR.strings.your_chats),
+            // press and hold locks every code-word chat (panic gesture)
+            Modifier.combinedClickable(
+              interactionSource = remember { MutableInteractionSource() },
+              indication = null,
+              onClick = { if (canScrollToZero.value) scrollToBottom(scope, listState) },
+              onLongClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                lockDuressChatsNow()
+              }
+            ).onRightClick { lockDuressChatsNow() },
             color = MaterialTheme.colors.onBackground,
             fontWeight = FontWeight.SemiBold,
           )
@@ -1103,7 +1116,7 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
       }
     }
     // one slot: an alert about a badge the user paid for outranks the pitch to get one
-    val alert = bannerBadgeAlert()
+    val alert = if (VeilPolicy.supporterBadges) bannerBadgeAlert() else null
     if (alert != null) {
       item {
         SideEffect { chatModel.chatListBanner = ChatListBanner.BadgeAlert }
@@ -1131,7 +1144,7 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
           }
         }
       }
-    } else if (chatModel.bannerSlotFree(ChatListBanner.BadgePitch) && !supporterBannerShown.value && noShownBadge() && chatModel.chats.value.size > 3) {
+    } else if (VeilPolicy.supporterBadges && chatModel.bannerSlotFree(ChatListBanner.BadgePitch) && !supporterBannerShown.value && noShownBadge() && chatModel.chats.value.size > 3) {
       item {
         SideEffect { chatModel.chatListBanner = ChatListBanner.BadgePitch }
         Box(Modifier.zIndex(1f).padding(16.dp)) {
