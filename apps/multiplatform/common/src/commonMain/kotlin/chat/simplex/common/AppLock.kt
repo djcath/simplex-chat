@@ -10,6 +10,7 @@ import chat.simplex.common.platform.*
 import chat.simplex.common.views.chat.lockAllDuressChats
 import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.localauth.SetAppPasscodeView
+import chat.simplex.common.views.onboarding.OnboardingStage
 import chat.simplex.common.views.usersettings.*
 import chat.simplex.res.*
 import kotlinx.coroutines.*
@@ -55,6 +56,38 @@ object AppLock {
           AlertManager.shared.hideAlert()
         }
       )
+    }
+  }
+
+  // VeilX Lock is mandatory: once setup is complete, ask until it is on.
+  suspend fun requireLock() {
+    while (true) {
+      if (
+        !appPrefs.performLA.get()
+        && appPrefs.onboardingStage.get() == OnboardingStage.OnboardingComplete
+        && ChatModel.chatRunning.value == true
+        && ChatModel.activeCallInvitation.value == null
+        && !AlertManager.shared.hasAlertsShown()
+        && !ModalManager.fullscreen.hasModalsOpen()
+      ) {
+        appPrefs.laNoticeShown.set(true)
+        AlertManager.shared.showAlertMsg(
+          title = generalGetString(MR.strings.veil_lock_required_title),
+          text = generalGetString(MR.strings.veil_lock_required_desc),
+          confirmText = generalGetString(MR.strings.la_notice_turn_on),
+          onConfirm = {
+            withBGApi {
+              if (appPlatform.isAndroid) {
+                showChooseLAMode()
+              } else {
+                AlertManager.shared.hideAlert()
+                setPasscode()
+              }
+            }
+          }
+        )
+      }
+      delay(1500)
     }
   }
 

@@ -197,6 +197,8 @@ object ChatModel {
   val terminalItems = mutableStateOf<List<TerminalItem>>(listOf())
   val userAddress = mutableStateOf<UserContactLinkRec?>(null)
   val chatItemTTL = mutableStateOf<ChatItemTTL>(ChatItemTTL.None)
+  // an installation set up before the passphrase became mandatory is taken through the passphrase step
+  val veilPassphraseUpgrade = mutableStateOf(false)
 
   // set when app opened from external intent
   val clearOverlays = mutableStateOf<Boolean>(false)
@@ -6163,7 +6165,7 @@ enum class NotificationPreviewMode {
   MESSAGE, CONTACT, HIDDEN;
 
   companion object {
-    val default: NotificationPreviewMode = MESSAGE
+    val default: NotificationPreviewMode = CONTACT
   }
 }
 

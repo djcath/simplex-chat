@@ -711,27 +711,26 @@ val LightColorPaletteApp = AppColors(
   receivedQuote = Color(0xffececee),
 )
 
+// VeilX: neon magenta and electric blue on near-black, as in Stockbook
 val SimplexColorPalette = darkColors(
-  primary = Color(0xFF70F0F9),  // If this value changes also need to update #0088ff in string resource files
-  primaryVariant = Color(0xFF1298A5),
+  primary = Color(0xFFF504D4),
+  primaryVariant = Color(0xFFB8039F),
   secondary = HighOrLowlight,
-  secondaryVariant = Color(0xFF2C464D),
-  background = Color(0xFF111528),
-  //  surface = Color.Black,
-  //  background = Color(0xFF121212),
-  surface = Color(0xFF121C37),
+  secondaryVariant = Color(0xFF2A1F4A),
+  background = Color(0xFF06061A),
+  surface = Color(0xFF0E0E2A),
   error = Color.Red,
 //  onBackground = Color(0xFFFFFBFA),
 //  onSurface = Color(0xFFFFFBFA),
   //  onError: Color = Color.Black,
 )
 val SimplexColorPaletteApp = AppColors(
-  title = Color(0xFF267BE5),
-  primaryVariant2 = Color(0xFF172941),
-  sentMessage = Color(0xFF172941),
-  sentQuote = Color(0xFF1C3A57),
-  receivedMessage = Color(0xff25283a),
-  receivedQuote = Color(0xff36394a),
+  title = Color(0xFF2B96F5),
+  primaryVariant2 = Color(0xFF1A1040),
+  sentMessage = Color(0xFF3A0A4A),
+  sentQuote = Color(0xFF521462),
+  receivedMessage = Color(0xFF101A3A),
+  receivedQuote = Color(0xFF18264F),
 )
 
 val BlackColorPalette = darkColors(

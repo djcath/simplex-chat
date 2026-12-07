@@ -123,12 +123,6 @@ private fun GroupPreferencesLayout(
       applyPrefs(preferences.copy(directMessages = RoleGroupPreference(enable = enable, role)))
     }
   }
-  @Composable fun FullDeletePreference() {
-    val allowFullDeletion = remember(preferences) { mutableStateOf(preferences.fullDelete.enable) }
-    FeatureSection(GroupFeature.FullDelete, allowFullDeletion, null, groupInfo, preferences, onTTLUpdated) { enable, _ ->
-      applyPrefs(preferences.copy(fullDelete = GroupPreference(enable = enable)))
-    }
-  }
   @Composable fun ReactionsPreference() {
     val allowReactions = remember(preferences) { mutableStateOf(preferences.reactions.enable) }
     FeatureSection(GroupFeature.Reactions, allowReactions, null, groupInfo, preferences, onTTLUpdated) { enable, _ ->
@@ -204,8 +198,6 @@ private fun GroupPreferencesLayout(
       SectionDividerSpaced()
       DirectMessagesPreference()
       SectionDividerSpaced()
-      FullDeletePreference()
-      SectionDividerSpaced()
       ReactionsPreference()
       SectionDividerSpaced()
       VoicePreference()
@@ -231,8 +223,6 @@ private fun GroupPreferencesLayout(
       })
       SectionDividerSpaced()
       TimedMessagesPreference()
-      SectionDividerSpaced()
-      FullDeletePreference()
       SectionDividerSpaced()
       ReactionsPreference()
       SectionDividerSpaced()

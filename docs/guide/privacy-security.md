@@ -81,6 +81,24 @@ remove it from the device, in which case you will need to enter it every time
 you start the app, and notifications may be limited, in the [Database
 passphrase & export](./managing-data.md#database-passphrase) settings.
 
+## VeilX settings that can't be turned off
+
+On Android and desktop, VeilX sets these for you, and the settings screens don't let you weaken them:
+
+- **Database passphrase**: you choose it during setup. It is kept in the device's secure keystore, so the app can start and show notifications.
+- **VeilX Lock**: you turn it on after setup, with your phone's lock or a separate passcode. It can't be turned off; you can change how you unlock it.
+- **Delete messages after**: 1 week or 1 day, in every chat. Longer periods and "never" aren't offered.
+- **Delete for everyone**: always allowed for your contacts and in groups you create.
+- **Remove link tracking**: always on.
+- **Private routing**: always used. It can fall back to direct delivery only when your IP address is hidden, or never.
+- **Always use relay** for calls: always on, so your contacts don't see your IP address.
+
+These start as defaults that you can change:
+
+- **Notification preview**: the contact's name only.
+- **Transport isolation**: by chat profile.
+- **Theme**: VeilX, neon magenta and blue on near-black.
+
 ## Incognito mode
 
 This feature generates a random profile name for a new contact or group, when

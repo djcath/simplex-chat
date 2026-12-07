@@ -47,7 +47,7 @@ fun CallSettingsLayout(
         val enabled = remember { mutableStateOf(true) }
         LockscreenOpts(lockCallState, enabled, onSelected = { callOnLockScreen.set(it); lockCallState.value = it })
       }
-      SettingsPreferenceItem(null, stringResource(MR.strings.always_use_relay), webrtcPolicyRelay)
+      SettingsPreferenceItem(null, stringResource(MR.strings.always_use_relay), webrtcPolicyRelay, enabled = false)
     }
     SectionTextFooter(
       if (remember { webrtcPolicyRelay.state }.value) {

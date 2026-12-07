@@ -128,7 +128,7 @@ class AppPreferences {
   val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
   val backgroundServiceBatteryNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN, false)
   val autoRestartWorkerVersion = mkIntPreference(SHARED_PREFS_AUTO_RESTART_WORKER_VERSION, 0)
-  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true)
+  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true).pinned { true }
   val callOnLockScreen: SharedPreference<CallOnLockScreen> = mkSafeEnumPreference(SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN, CallOnLockScreen.default)
   val performLA = mkBoolPreference(SHARED_PREFS_PERFORM_LA, false)
   val laMode = mkEnumPreference(SHARED_PREFS_LA_MODE, LAMode.default) { LAMode.values().firstOrNull { it.name == this } }
@@ -141,7 +141,7 @@ class AppPreferences {
   val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
   val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
   val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, true)
-  val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, false)
+  val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, true).pinned { true }
   // TODO remove
   val privacyChatListOpenLinks = mkEnumPreference(SHARED_PREFS_PRIVACY_CHAT_LIST_OPEN_LINKS, PrivacyChatListOpenLinksMode.ASK) { PrivacyChatListOpenLinksMode.values().firstOrNull { it.name == this } }
   val simplexLinkMode: SharedPreference<SimplexLinkMode> = mkSafeEnumPreference(SHARED_PREFS_PRIVACY_SIMPLEX_LINK_MODE, SimplexLinkMode.default)
@@ -187,9 +187,9 @@ class AppPreferences {
     },
     set = fun(proxy: NetworkProxy) { _networkProxy.set(json.encodeToString(proxy)) }
   )
-  val networkSessionMode: SharedPreference<TransportSessionMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SESSION_MODE, TransportSessionMode.default)
-  val networkSMPProxyMode: SharedPreference<SMPProxyMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_MODE, SMPProxyMode.default)
-  val networkSMPProxyFallback: SharedPreference<SMPProxyFallback> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_FALLBACK, SMPProxyFallback.default)
+  val networkSessionMode: SharedPreference<TransportSessionMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SESSION_MODE, TransportSessionMode.User)
+  val networkSMPProxyMode: SharedPreference<SMPProxyMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_MODE, SMPProxyMode.default).pinned(VeilPolicy::smpProxyMode)
+  val networkSMPProxyFallback: SharedPreference<SMPProxyFallback> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_PROXY_FALLBACK, SMPProxyFallback.default).pinned(VeilPolicy::smpProxyFallback)
   val networkHostMode: SharedPreference<HostMode> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_HOST_MODE, HostMode.default)
   val networkRequiredHostMode = mkBoolPreference(SHARED_PREFS_NETWORK_REQUIRED_HOST_MODE, false)
   val networkSMPWebPortServers: SharedPreference<SMPWebPortServers> = mkSafeEnumPreference(SHARED_PREFS_NETWORK_SMP_WEB_PORT_SERVERS, SMPWebPortServers.default)
@@ -249,8 +249,8 @@ class AppPreferences {
   /** after importing new database, this flag will be set and unset only after importing app settings in [initChatController] */
   val shouldImportAppSettings = mkBoolPreference(SHARED_PREFS_SHOULD_IMPORT_APP_SETTINGS, false)
 
-  val currentTheme = mkStrPreference(SHARED_PREFS_CURRENT_THEME, DefaultTheme.SYSTEM_THEME_NAME)
-  val systemDarkTheme = mkStrPreference(SHARED_PREFS_SYSTEM_DARK_THEME, DefaultTheme.DARK.themeName)
+  val currentTheme = mkStrPreference(SHARED_PREFS_CURRENT_THEME, DefaultTheme.SIMPLEX.themeName)
+  val systemDarkTheme = mkStrPreference(SHARED_PREFS_SYSTEM_DARK_THEME, DefaultTheme.SIMPLEX.themeName)
   val currentThemeIds = mkMapPreference(SHARED_PREFS_CURRENT_THEME_IDs, mapOf(), encode = {
     json.encodeToString(MapSerializer(String.serializer(), String.serializer()), it)
   }, decode = {
@@ -847,6 +847,7 @@ object ChatController {
     chatModel.updateChatTags(rhId)
     if (hasUser) loadBadgeState(rhId)
     chatModel.duressAlertContactIds.value = if (hasUser) apiGetDuressAlerts(rhId) else emptySet()
+    if (hasUser) VeilPolicy.enforce(rhId)
   }
 
   // Spec: spec/api.md#startReceiver
@@ -1529,14 +1530,16 @@ object ChatController {
 
   suspend fun setChatItemTTL(rh: Long?, chatItemTTL: ChatItemTTL) {
     val userId = currentUserId("setChatItemTTL")
-    val r = sendCmd(rh, CC.APISetChatItemTTL(userId, chatItemTTL.seconds))
+    val ttl = if (VeilPolicy.allowedTTL(chatItemTTL)) chatItemTTL else VeilPolicy.maxMessageTTL
+    val r = sendCmd(rh, CC.APISetChatItemTTL(userId, ttl.seconds))
     if (r.result is CR.CmdOk) return
     throw Exception("failed to set chat item TTL: ${r.responseType} ${r.details}")
   }
 
   suspend fun setChatTTL(rh: Long?, chatType: ChatType, id: Long, chatItemTTL: ChatItemTTL?) {
     val userId = currentUserId("setChatTTL")
-    val r = sendCmd(rh, CC.APISetChatTTL(userId, chatType, id, chatItemTTL?.seconds))
+    val ttl = chatItemTTL?.takeIf { VeilPolicy.allowedTTL(it) }
+    val r = sendCmd(rh, CC.APISetChatTTL(userId, chatType, id, ttl?.seconds))
     if (r.result is CR.CmdOk) return
     throw Exception("failed to set chat TTL: ${r.responseType} ${r.details}")
   }
@@ -2083,7 +2086,7 @@ object ChatController {
 
   suspend fun apiUpdateProfile(rh: Long?, profile: Profile): Pair<Profile, List<Contact>>? {
     val userId = kotlin.runCatching { currentUserId("apiUpdateProfile") }.getOrElse { return null }
-    val r = sendCmd(rh, CC.ApiUpdateProfile(userId, profile))
+    val r = sendCmd(rh, CC.ApiUpdateProfile(userId, profile.copy(preferences = VeilPolicy.userPrefs(profile.preferences))))
     if (r is API.Result && r.res is CR.UserProfileNoChange) return profile to emptyList()
     if (r is API.Result && r.res is CR.UserProfileUpdated) return r.res.toProfile to r.res.updateSummary.changedContacts
     if (r is API.Error && (r.err is ChatError.ChatErrorStore && r.err.storeError is StoreError.DuplicateName || r.err is ChatError.ChatErrorChat && r.err.errorType is ChatErrorType.UserExists)) {
@@ -2143,7 +2146,7 @@ object ChatController {
   }
 
   suspend fun apiSetContactPrefs(rh: Long?, contactId: Long, prefs: ChatPreferences): Contact? {
-    val r = sendCmd(rh, CC.ApiSetContactPrefs(contactId, prefs))
+    val r = sendCmd(rh, CC.ApiSetContactPrefs(contactId, VeilPolicy.contactPrefs(prefs)))
     if (r is API.Result && r.res is CR.ContactPrefsUpdated) return r.res.toContact
     Log.e(TAG, "apiSetContactPrefs bad response: ${r.responseType} ${r.details}")
     return null
@@ -2532,7 +2535,7 @@ object ChatController {
 
   suspend fun apiNewGroup(rh: Long?, incognito: Boolean, groupProfile: GroupProfile): GroupInfo? {
     val userId = kotlin.runCatching { currentUserId("apiNewGroup") }.getOrElse { return null }
-    val r = sendCmd(rh, CC.ApiNewGroup(userId, incognito, groupProfile))
+    val r = sendCmd(rh, CC.ApiNewGroup(userId, incognito, VeilPolicy.groupProfile(groupProfile)))
     if (r is API.Result && r.res is CR.GroupCreated) return r.res.groupInfo
     Log.e(TAG, "apiNewGroup bad response: ${r.responseType} ${r.details}")
     return null
@@ -2664,7 +2667,7 @@ object ChatController {
   }
 
   suspend fun apiUpdateGroup(rh: Long?, groupId: Long, groupProfile: GroupProfile, isChannel: Boolean): GroupInfo? {
-    val r = sendCmd(rh, CC.ApiUpdateGroupProfile(groupId, groupProfile))
+    val r = sendCmd(rh, CC.ApiUpdateGroupProfile(groupId, VeilPolicy.groupProfile(groupProfile)))
     val errorTitle = if (isChannel) MR.strings.error_saving_channel_profile else MR.strings.error_saving_group_profile
     return when {
       r is API.Result && r.res is CR.GroupUpdated -> r.res.toGroup
@@ -4143,6 +4146,10 @@ object ChatController {
     }
   }
 }
+
+// A preference that always holds a value allowed by VeilPolicy, whatever is stored or set.
+fun <T> SharedPreference<T>.pinned(policy: (T) -> T): SharedPreference<T> =
+  SharedPreference(get = { policy(get()) }, set = { set(policy(it)) })
 
 class SharedPreference<T>(val get: () -> T, set: (T) -> Unit) {
   val set: (T) -> Unit
@@ -5728,7 +5735,7 @@ enum class TransportSessionMode {
   @SerialName("entity") Entity;
 
   companion object {
-    val default = Session
+    val default = User
     val safeValues = arrayOf(User, Session, Server)
   }
 }
@@ -9201,7 +9208,7 @@ data class AppSettings(
         privacyAskToApproveRelays = true,
         privacyAcceptImages = true,
         privacyLinkPreviews = true,
-        privacySanitizeLinks = false,
+        privacySanitizeLinks = true,
         privacyChatListOpenLinks = PrivacyChatListOpenLinksMode.ASK,
         privacyShowChatPreviews = true,
         privacySaveLastDraft = true,
@@ -9209,7 +9216,7 @@ data class AppSettings(
         privacyMediaBlurRadius = 0,
         privacyContactDeletion = ContactDeletion.Ask,
         notificationMode = AppSettingsNotificationMode.INSTANT,
-        notificationPreviewMode = AppSettingsNotificationPreviewMode.MESSAGE,
+        notificationPreviewMode = AppSettingsNotificationPreviewMode.CONTACT,
         webrtcPolicyRelay = true,
         webrtcICEServers = emptyList(),
         confirmRemoteSessions = false,
@@ -9223,7 +9230,7 @@ data class AppSettings(
         uiProfileImageCornerRadius = 22.5f,
         uiChatItemRoundness = 0.75f,
         uiChatItemTail = true,
-        uiColorScheme = DefaultTheme.SYSTEM_THEME_NAME,
+        uiColorScheme = DefaultTheme.SIMPLEX.themeName,
         uiDarkColorScheme = DefaultTheme.SIMPLEX.themeName,
         uiCurrentThemeIds = null,
         uiThemes = null,

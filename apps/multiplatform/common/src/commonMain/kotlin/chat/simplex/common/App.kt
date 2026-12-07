@@ -106,6 +106,15 @@ fun MainScreen() {
     ) {
       AppLock.showLANotice(ChatModel.controller.appPrefs.laNoticeShown) }
   }
+  // VeilX: a database passphrase and VeilX Lock are required
+  LaunchedEffect(chatModel.chatRunning.value) {
+    val stage = chatModel.controller.appPrefs.onboardingStage
+    if (chatModel.chatRunning.value == true && stage.get() == OnboardingStage.OnboardingComplete && chatModel.controller.appPrefs.initialRandomDBPassphrase.get()) {
+      chatModel.veilPassphraseUpgrade.value = true
+      stage.set(OnboardingStage.Step2_5_SetupDatabasePassphrase)
+    }
+  }
+  LaunchedEffect(Unit) { AppLock.requireLock() }
   LaunchedEffect(chatModel.showAdvertiseLAUnavailableAlert.value) {
     if (chatModel.showAdvertiseLAUnavailableAlert.value) {
       laUnavailableInstructionAlert()
