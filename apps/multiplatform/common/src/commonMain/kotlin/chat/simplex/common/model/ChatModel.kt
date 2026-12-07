@@ -2293,7 +2293,7 @@ data class LocalProfile(
   val contactLink: String? = null,
   val preferences: ChatPreferences? = null,
   val peerType: ChatPeerType? = null,
-  val localBadge: LocalBadge? = null,
+  @Serializable(with = VeilBadgeSerializer::class) val localBadge: LocalBadge? = null,
   val contactDomain: SimplexDomainClaim? = null,
   val contactDomainVerified: DomainVerification? = null
 ): NamedChat {
@@ -3006,7 +3006,7 @@ data class ContactShortLinkData (
   val business: Boolean,
   val chatLayout: ChatLayoutMode? = null,
   // set by the core when building the connection plan: the link profile's badge, verified and crypto-free
-  val localBadge: LocalBadge? = null
+  @Serializable(with = VeilBadgeSerializer::class) val localBadge: LocalBadge? = null
 )
 
 @Serializable

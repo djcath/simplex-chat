@@ -196,7 +196,7 @@ fun ModalData.WhatsNewView(updatedConditions: Boolean = false, viaSettings: Bool
 
       val modalManager = if (viaSettings) ModalManager.start else ModalManager.center
 
-      v.features.forEach { feature ->
+      v.features.filter { VeilPolicy.supporterBadges || it !is VersionFeature.FeatureView || it.titleId != MR.strings.v7_1_supporter_badge_title && it.titleId != MR.strings.v7_1_invest }.forEach { feature ->
         when (feature) {
           is VersionFeature.FeatureDescription -> {
             if (feature.show) {
@@ -1127,6 +1127,7 @@ else
 // Google Play policy restricts promoting investments, so Play builds only show it in the US
 @Composable
 fun crowdfundingAvailable(): Boolean {
+  if (!VeilPolicy.supporterBadges) return false
   if (!platform.androidIsPlayStoreBuild) return true
   if (androidPlayStoreCountry.value == null) {
     LaunchedEffect(Unit) {

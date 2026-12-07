@@ -5,10 +5,26 @@ import chat.simplex.common.platform.TAG
 import chat.simplex.common.platform.chatModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
+// Reads a profile's badge from the core and drops it unless VeilX shows badges.
+object VeilBadgeSerializer : KSerializer<LocalBadge?> {
+  private val inner = LocalBadge.serializer().nullable
+  override val descriptor = inner.descriptor
+  override fun deserialize(decoder: Decoder): LocalBadge? =
+    decoder.decodeSerializableValue(inner).takeIf { VeilPolicy.supporterBadges }
+  override fun serialize(encoder: Encoder, value: LocalBadge?) = encoder.encodeSerializableValue(inner, value)
+}
 
 // The settings that VeilX makes mandatory. Each is applied where the setting is read or sent to the core,
 // so neither the settings screens nor imported settings can turn it off.
 object VeilPolicy {
+  // VeilX shows no SimpleX supporter badges, badge offers or crowdfunding
+  const val supporterBadges: Boolean = false
+
   // messages are deleted after at most 7 days, in every chat
   val maxMessageTTL: ChatItemTTL = ChatItemTTL.Week
   val messageTTLOptions: List<ChatItemTTL> = listOf(ChatItemTTL.Week, ChatItemTTL.Day)

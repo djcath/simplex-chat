@@ -2,7 +2,12 @@ package chat.simplex.app
 
 import chat.simplex.common.model.*
 import chat.simplex.common.model.ChatController.appPrefs
+import kotlinx.datetime.Instant
+import kotlinx.serialization.Serializable
 import kotlin.test.*
+
+@Serializable
+private data class BadgeHolder(@Serializable(with = VeilBadgeSerializer::class) val localBadge: LocalBadge? = null)
 
 class VeilPolicyTest {
   @Test
@@ -58,5 +63,14 @@ class VeilPolicyTest {
     val group = VeilPolicy.groupProfile(GroupProfile(displayName = "team", fullName = "", shortDescr = null, groupPreferences = GroupPreferences(fullDelete = GroupPreference(GroupFeatureEnabled.OFF))))
     assertEquals(GroupFeatureEnabled.ON, group.groupPreferences?.fullDelete?.enable)
     assertEquals(GroupFeatureEnabled.ON, VeilPolicy.groupProfile(GroupProfile(displayName = "team", fullName = "", shortDescr = null)).groupPreferences?.fullDelete?.enable)
+  }
+
+  @Test
+  fun supporterBadgesFromTheCoreAreNotShown() {
+    assertFalse(VeilPolicy.supporterBadges)
+    val badge = LocalBadge(BadgeInfo(badgeType = BadgeType.Supporter, badgeExpiry = Instant.DISTANT_FUTURE), BadgeStatus.Active)
+    val text = json.encodeToString(BadgeHolder.serializer(), BadgeHolder(badge))
+    assertTrue(text.contains("localBadge"))
+    assertNull(json.decodeFromString(BadgeHolder.serializer(), text).localBadge)
   }
 }

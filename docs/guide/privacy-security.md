@@ -93,6 +93,8 @@ On Android and desktop, VeilX sets these for you, and the settings screens don't
 - **Private routing**: always used. It can fall back to direct delivery only when your IP address is hidden, or never.
 - **Always use relay** for calls: always on, so your contacts don't see your IP address.
 
+VeilX doesn't show SimpleX supporter badges, badge offers or crowdfunding, on your profile or on anyone else's.
+
 These start as defaults that you can change:
 
 - **Notification preview**: the contact's name only.

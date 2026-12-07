@@ -757,7 +757,7 @@ object ChatController {
       }
       apiStartChat()
       appPrefs.chatStopped.set(false)
-      withLongRunningApi { BadgeStore.presentUnfinished() }
+      if (VeilPolicy.supporterBadges) withLongRunningApi { BadgeStore.presentUnfinished() }
       if (appPrefs.shouldDeleteDatabaseBackups.get()) {
         deleteDatabaseBackups()
         appPrefs.shouldDeleteDatabaseBackups.set(false)
@@ -827,7 +827,7 @@ object ChatController {
     chatModel.users.clear()
     chatModel.users.addAll(users)
     getUserChatData(rhId, keepingChatId = keepingChatId)
-    withLongRunningApi { BadgeStore.presentUnfinished() }
+    if (VeilPolicy.supporterBadges) withLongRunningApi { BadgeStore.presentUnfinished() }
     val invitation = chatModel.callInvitations.values.firstOrNull { inv -> inv.user.userId == toUserId }
     if (invitation != null && currentUser != null) {
       chatModel.callManager.reportNewIncomingCall(invitation.copy(user = currentUser))
@@ -845,7 +845,7 @@ object ChatController {
     chatModel.userTags.value = if (hasUser) apiGetChatTags(rhId) ?: emptyList() else emptyList()
     chatModel.activeChatTagFilter.value = null
     chatModel.updateChatTags(rhId)
-    if (hasUser) loadBadgeState(rhId)
+    if (hasUser && VeilPolicy.supporterBadges) loadBadgeState(rhId)
     chatModel.duressAlertContactIds.value = if (hasUser) apiGetDuressAlerts(rhId) else emptySet()
     if (hasUser) VeilPolicy.enforce(rhId)
   }
