@@ -180,7 +180,7 @@ fun SimpleXLogo() {
       contentScale = ContentScale.FillWidth,
       modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth()
     )
-    Text(stringResource(MR.strings.powered_by_simplex), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.secondary)
+    Text(stringResource(MR.strings.powered_by_simplex), Modifier.wrapContentWidth(unbounded = true), style = MaterialTheme.typography.caption, color = MaterialTheme.colors.secondary, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
   }
 }
 
